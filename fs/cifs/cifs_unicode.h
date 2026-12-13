@@ -34,6 +34,7 @@
 #define _CIFS_UNICODE_H
 
 #include <asm/byteorder.h>
+#include <linux/compiler.h>
 #include <linux/types.h>
 #include <linux/nls.h>
 
@@ -134,7 +135,7 @@ UniStrcat(__le16 *ucs1, const __le16 *ucs2)
 {
 	__le16 *anchor = ucs1;	/* save a pointer to start of ucs1 */
 
-	while (*ucs1++) ;	/* To end of first string */
+	while (READ_ONCE(*ucs1++)) ;	/* To end of first string */
 	ucs1--;			/* Return to the null */
 	while ((*ucs1++ = *ucs2++)) ;	/* copy string 2 over */
 	return anchor;
@@ -196,7 +197,8 @@ UniStrlen(const wchar_t *ucs1)
 {
 	int i = 0;
 
-	while (*ucs1++)
+	/* Prevent Clang/LTO loop-idiom optimization from emitting libc wcslen() */
+	while (READ_ONCE(*ucs1++))
 		i++;
 	return i;
 }
@@ -226,7 +228,7 @@ UniStrncat(wchar_t *ucs1, const wchar_t *ucs2, size_t n)
 {
 	wchar_t *anchor = ucs1;	/* save pointer to string 1 */
 
-	while (*ucs1++) ;
+	while (READ_ONCE(*ucs1++)) ;
 	ucs1--;			/* point to null terminator of s1 */
 	while (n-- && (*ucs1 = *ucs2)) {	/* copy s2 after s1 */
 		ucs1++;

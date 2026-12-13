@@ -4311,7 +4311,7 @@ static bool lruvec_is_reclaimable(struct lruvec *lruvec, struct scan_control *sc
 	DEFINE_MIN_SEQ(lruvec);
 
 	/* memory.low is soft protection and must not trigger OOM. */
-	if (mem_cgroup_low(NULL, memcg))
+	if (mem_cgroup_protected(NULL, memcg) == MEMCG_PROT_LOW)
 		return true;
 
 	if (!lruvec_is_sizable(lruvec, sc))
@@ -5017,13 +5017,14 @@ static unsigned long apply_proportional_protection(struct mem_cgroup *memcg,
 	if (memcg == root)
 		return scan;
 
-	low = READ_ONCE(memcg->low);
+	low = READ_ONCE(memcg->memory.low);
 	if (!low)
 		return scan;
 
 	/* Ancestors must be below low, excluding the reclaim root. */
 	parent = parent_mem_cgroup(memcg);
-	if (parent != root && (!parent || !mem_cgroup_low(root, parent)))
+	if (parent != root && (!parent ||
+			       mem_cgroup_protected(root, parent) == MEMCG_PROT_NONE))
 		return scan;
 
 	/* Scale pressure by the portion of usage outside memory.low. */
@@ -5135,7 +5136,10 @@ static int shrink_one(struct lruvec *lruvec, struct scan_control *sc)
 	struct mem_cgroup *memcg = lruvec_memcg(lruvec);
 	struct pglist_data *pgdat = lruvec_pgdat(lruvec);
 
-	if (mem_cgroup_low(NULL, memcg)) {
+	switch (mem_cgroup_protected(NULL, memcg)) {
+	case MEMCG_PROT_MIN:
+		return 0;
+	case MEMCG_PROT_LOW:
 		if (!sc->memcg_low_reclaim) {
 			sc->memcg_low_skipped = 1;
 			return READ_ONCE(lruvec->lrugen.seg) != MEMCG_LRU_TAIL ?
@@ -5147,6 +5151,9 @@ static int shrink_one(struct lruvec *lruvec, struct scan_control *sc)
 			return MEMCG_LRU_TAIL;
 
 		memcg_memory_event(memcg, MEMCG_LOW);
+		break;
+	case MEMCG_PROT_NONE:
+		break;
 	}
 
 	need_rotate = try_to_shrink_lruvec(lruvec, sc);
@@ -6322,12 +6329,28 @@ static bool shrink_node(pg_data_t *pgdat, struct scan_control *sc)
 			unsigned long reclaimed;
 			unsigned long scanned;
 
-			if (mem_cgroup_low(root, memcg)) {
+			switch (mem_cgroup_protected(root, memcg)) {
+			case MEMCG_PROT_MIN:
+				/*
+				 * Hard protection.
+				 * If there is no reclaimable memory, OOM.
+				 */
+				continue;
+			case MEMCG_PROT_LOW:
+				/*
+				 * Soft protection.
+				 * Respect the protection only as long as
+				 * there is an unprotected supply
+				 * of reclaimable memory from other cgroups.
+				 */
 				if (!sc->memcg_low_reclaim) {
 					sc->memcg_low_skipped = 1;
 					continue;
 				}
 				memcg_memory_event(memcg, MEMCG_LOW);
+				break;
+			case MEMCG_PROT_NONE:
+				break;
 			}
 
 			reclaimed = sc->nr_reclaimed;

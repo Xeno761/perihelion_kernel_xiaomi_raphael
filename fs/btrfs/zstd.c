@@ -30,7 +30,7 @@
 static zstd_parameters zstd_get_btrfs_parameters(size_t src_len)
 {
 	zstd_parameters params = zstd_get_params(ZSTD_BTRFS_DEFAULT_LEVEL,
-						src_len, 0);
+						src_len);
 
 	if (params.cParams.windowLog > ZSTD_BTRFS_MAX_WINDOWLOG)
 		params.cParams.windowLog = ZSTD_BTRFS_MAX_WINDOWLOG;
@@ -65,7 +65,7 @@ static struct list_head *zstd_alloc_workspace(void)
 		return ERR_PTR(-ENOMEM);
 
 	workspace->size = max_t(size_t,
-			zstd_cstream_workspace_bound(params.cParams),
+			zstd_cstream_workspace_bound(&params.cParams),
 			zstd_dstream_workspace_bound(ZSTD_BTRFS_MAX_INPUT));
 	workspace->mem = kvmalloc(workspace->size, GFP_KERNEL);
 	workspace->buf = kmalloc(PAGE_SIZE, GFP_KERNEL);
@@ -95,7 +95,7 @@ static int zstd_compress_pages(struct list_head *ws,
 	struct page *in_page = NULL;  /* The current page to read */
 	struct page *out_page = NULL; /* The current page to write to */
 	zstd_in_buffer in_buf = { NULL, 0, 0 };
-	zstd_in_buffer out_buf = { NULL, 0, 0 };
+	zstd_out_buffer out_buf = { NULL, 0, 0 };
 	unsigned long tot_in = 0;
 	unsigned long tot_out = 0;
 	unsigned long len = *total_out;
