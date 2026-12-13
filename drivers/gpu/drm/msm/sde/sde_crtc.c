@@ -5492,20 +5492,30 @@ static int _sde_crtc_check_secure_state(struct drm_crtc *crtc,
 static uint32_t get_current_dc_brightness(struct sde_crtc_state *cstate)
 {
 	int i;
-	uint32_t brightness;
+	uint32_t brightness = 0;
 
-	for (i = 0; i < cstate->num_connectors; i++)
-		sde_connector_dc_get_current_backlight(cstate->connectors[i], &brightness);
+	for (i = 0; i < cstate->num_connectors; i++) {
+		if (sde_connector_is_dc_dimming_active(cstate->connectors[i])) {
+			sde_connector_dc_get_current_backlight(
+					cstate->connectors[i], &brightness);
+			break;
+		}
+	}
 	return brightness;
 }
 
 static uint32_t get_current_dc_alpha(struct sde_crtc_state *cstate, uint32_t brightness)
 {
 	int i;
-	uint32_t alpha;
+	uint32_t alpha = 0;
 
-	for (i = 0; i < cstate->num_connectors; i++)
-		sde_connector_dc_get_current_alpha(cstate->connectors[i], brightness, &alpha);
+	for (i = 0; i < cstate->num_connectors; i++) {
+		if (sde_connector_is_dc_dimming_active(cstate->connectors[i])) {
+			sde_connector_dc_get_current_alpha(
+					cstate->connectors[i], brightness, &alpha);
+			break;
+		}
+	}
 	return alpha;
 }
 
@@ -5530,24 +5540,39 @@ void _sde_crtc_config_dc_dim_layer(struct sde_crtc *sde_crtc, struct sde_crtc_st
 	struct drm_display_mode *display_mode = &drm_state->adjusted_mode;
 
 	alpha = _sde_crtc_config_dc_dim_layer_alpha(cstate);
-	cstate->dc_dim_layer = cstate->dim_layer;
-
-	if (cstate->num_dim_layers_bank <= SDE_MAX_DIM_LAYERS) {
-		cstate->dim_layer[cstate->num_dim_layers_bank].flags = SDE_DRM_DIM_LAYER_INCLUSIVE;
-		cstate->dim_layer[cstate->num_dim_layers_bank].stage = dim_layer_stage + SDE_STAGE_0;
-		cstate->dim_layer[cstate->num_dim_layers_bank].rect.x = 0x0;
-		cstate->dim_layer[cstate->num_dim_layers_bank].rect.y = 0x0;
-		cstate->dim_layer[cstate->num_dim_layers_bank].rect.w = display_mode->hdisplay;
-		cstate->dim_layer[cstate->num_dim_layers_bank].rect.h = display_mode->vdisplay;
-		cstate->dim_layer[cstate->num_dim_layers_bank].color_fill = (struct sde_mdss_color) {0x0, 0x0, 0x0, alpha};
-		cstate->num_dim_layers = cstate->num_dim_layers_bank + 1;
+	if (!alpha || cstate->num_dim_layers_bank >= SDE_MAX_DIM_LAYERS) {
+		cstate->dc_dim_layer = NULL;
+		return;
 	}
+
+	cstate->dc_dim_layer = cstate->dim_layer;
+	cstate->dim_layer[cstate->num_dim_layers_bank].flags = SDE_DRM_DIM_LAYER_INCLUSIVE;
+	cstate->dim_layer[cstate->num_dim_layers_bank].stage = dim_layer_stage + SDE_STAGE_0;
+	cstate->dim_layer[cstate->num_dim_layers_bank].rect.x = 0x0;
+	cstate->dim_layer[cstate->num_dim_layers_bank].rect.y = 0x0;
+	cstate->dim_layer[cstate->num_dim_layers_bank].rect.w = display_mode->hdisplay;
+	cstate->dim_layer[cstate->num_dim_layers_bank].rect.h = display_mode->vdisplay;
+	cstate->dim_layer[cstate->num_dim_layers_bank].color_fill = (struct sde_mdss_color) {0x0, 0x0, 0x0, alpha};
+	cstate->num_dim_layers = cstate->num_dim_layers_bank + 1;
 }
 
 static int sde_crtc_dc_atomic_check(struct sde_crtc *sde_crtc, struct sde_crtc_state *cstate,
 		struct plane_state *pstates, int cnt)
 {
 	int i, max_stage = 0;
+	bool dc_active = false;
+
+	for (i = 0; i < cstate->num_connectors; i++) {
+		if (sde_connector_is_dc_dimming_active(cstate->connectors[i])) {
+			dc_active = true;
+			break;
+		}
+	}
+
+	if (!dc_active) {
+		cstate->dc_dim_layer = NULL;
+		return 0;
+	}
 
 	for (i = 0; i < cnt; i++)
 		max_stage = (pstates[i].stage > max_stage) ? pstates[i].stage : max_stage;

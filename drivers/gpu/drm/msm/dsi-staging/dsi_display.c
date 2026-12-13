@@ -8089,19 +8089,36 @@ static void __exit dsi_display_unregister(void)
 	dsi_phy_drv_unregister();
 }
 
+static struct dsi_display *dsi_display_from_connector(
+		struct drm_connector *connector)
+{
+	struct sde_connector *c_conn;
+	struct drm_encoder *encoder;
+	struct dsi_bridge *c_bridge;
+
+	if (!connector)
+		return NULL;
+
+	c_conn = to_sde_connector(connector);
+	if (c_conn->connector_type != DRM_MODE_CONNECTOR_DSI)
+		return NULL;
+
+	if (c_conn->display)
+		return (struct dsi_display *)c_conn->display;
+
+	encoder = connector->encoder ? connector->encoder : c_conn->encoder;
+	if (!encoder || !encoder->bridge)
+		return NULL;
+
+	c_bridge = to_dsi_bridge(encoder->bridge);
+	return c_bridge ? c_bridge->display : NULL;
+}
+
 ssize_t dsi_display_mipi_reg_write(struct drm_connector *connector,
 			char *buf, size_t count)
 {
-	struct dsi_display *display = NULL;
-	struct dsi_bridge *c_bridge = NULL;
+	struct dsi_display *display = dsi_display_from_connector(connector);
 
-	if (!connector || !connector->encoder || !connector->encoder->bridge) {
-		pr_err("Invalid invalid connector/encoder/bridge ptr\n");
-		return -EINVAL;
-	}
-
-	c_bridge =  to_dsi_bridge(connector->encoder->bridge);
-	display = c_bridge->display;
 	if (!display || !display->panel) {
 		pr_err("Invalid display/panel ptr\n");
 		return -EINVAL;
@@ -8113,16 +8130,8 @@ ssize_t dsi_display_mipi_reg_write(struct drm_connector *connector,
 ssize_t dsi_display_mipi_reg_read(struct drm_connector *connector,
 			char *buf)
 {
-	struct dsi_display *display = NULL;
-	struct dsi_bridge *c_bridge = NULL;
+	struct dsi_display *display = dsi_display_from_connector(connector);
 
-	if (!connector || !connector->encoder || !connector->encoder->bridge) {
-		pr_err("Invalid invalid connector/encoder/bridge ptr\n");
-		return -EINVAL;
-	}
-
-	c_bridge =  to_dsi_bridge(connector->encoder->bridge);
-	display = c_bridge->display;
 	if (!display || !display->panel) {
 		pr_err("Invalid display/panel ptr\n");
 		return -EINVAL;
@@ -8136,47 +8145,27 @@ int dsi_panel_set_dc_dimming(struct dsi_panel *panel, int dc_dimming);
 int dsi_display_set_dc_dimming(struct drm_connector *connector,
 			int dc_dimming)
 {
-	struct dsi_panel *panel = NULL;
-	struct dsi_display *display = NULL;
-	struct dsi_bridge *c_bridge = NULL;
+	struct dsi_display *display = dsi_display_from_connector(connector);
 
-	if (!connector || !connector->encoder || !connector->encoder->bridge) {
-		pr_err("Invalid connector/encoder/bridge ptr\n");
-		return -EINVAL;
-	}
-
-	c_bridge =  to_dsi_bridge(connector->encoder->bridge);
-	display = c_bridge->display;
 	if (!display || !display->panel) {
 		pr_err("Invalid display/panel ptr\n");
 		return -EINVAL;
 	}
 
-	panel = display->panel;
-	return dsi_panel_set_dc_dimming(panel, dc_dimming);
+	return dsi_panel_set_dc_dimming(display->panel, dc_dimming);
 }
 
 ssize_t dsi_display_get_dc_dimming(struct drm_connector *connector, char *buf)
 {
-	struct dsi_panel *panel = NULL;
-	struct dsi_display *display = NULL;
-	struct dsi_bridge *c_bridge = NULL;
+	struct dsi_display *display = dsi_display_from_connector(connector);
 	bool status;
 
-	if (!connector || !connector->encoder || !connector->encoder->bridge) {
-		pr_err("Invalid connector/encoder/bridge ptr\n");
-		return -EINVAL;
-	}
-
-	c_bridge = to_dsi_bridge(connector->encoder->bridge);
-	display = c_bridge->display;
 	if (!display || !display->panel) {
 		pr_err("Invalid display/panel ptr\n");
 		return -EINVAL;
 	}
 
-	panel = display->panel;
-	status = panel->dc_dimming_enabled;
+	status = display->panel->dc_dimming_enabled;
 
 	return snprintf(buf, PAGE_SIZE, "%d\n", status);
 }

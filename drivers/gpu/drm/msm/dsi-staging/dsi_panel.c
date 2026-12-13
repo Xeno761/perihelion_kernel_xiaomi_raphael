@@ -845,12 +845,14 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 		return rc;
 	}
 
+#ifndef CONFIG_PANEL_DC_DIMMING
 	if (panel->dc_enable && bl_temp < panel->dc_threshold && bl_temp != 0) {
 		pr_info("skip set backlight bacase dc enable %d, dim_layer_replace_dc:%d, bl %d, last_bl %d\n",
 			panel->dc_enable, panel->dim_layer_replace_dc, bl_temp, panel->last_bl_lvl);
 		panel->last_bl_lvl = bl_temp;
 		return rc;
 	}
+#endif
 	switch (bl->type) {
 	case DSI_BACKLIGHT_WLED:
 		rc = backlight_device_set_brightness(bl->raw_bd, bl_temp);
@@ -859,7 +861,7 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 		if (panel->fod_backlight_flag) {
 			pr_info("fod_backlight_flag set\n");
 #ifdef CONFIG_PANEL_DC_DIMMING
-		} else if (bl_lvl && bl_lvl < panel->dc_threshold && panel->dc_dimming_enabled) {
+		} else if (bl_temp && bl_temp < panel->dc_threshold && panel->dc_dimming_enabled) {
 			rc = dsi_panel_update_backlight(panel, panel->dc_threshold);
 #endif
 		} else {
@@ -3769,6 +3771,7 @@ static int dsi_panel_parse_mi_config(struct dsi_panel *panel,
 	dsi_panel_parse_elvss_dimming_config(panel);
 
 	panel->fod_hbm_enabled = false;
+	panel->user_hbm_enabled = false;
 	panel->fod_dimlayer_hbm_enabled = false;
 	panel->skip_dimmingon = STATE_NONE;
 	panel->fod_backlight_flag = false;
@@ -4862,6 +4865,25 @@ int dsi_panel_pre_mode_switch_to_cmd(struct dsi_panel *panel)
 	return rc;
 }
 
+#ifdef CONFIG_PANEL_DC_DIMMING
+static int dsi_panel_set_dc_dimming_locked(struct dsi_panel *panel, bool enable)
+{
+	int rc = 0;
+
+	pr_info("panel dc layer %s\n", enable ? "on" : "off");
+	panel->dc_dimming_enabled = enable;
+	if (enable)
+		panel->dc_enable = false;
+
+	if (panel->last_bl_lvl > 0 && panel->last_bl_lvl < panel->dc_threshold &&
+		!panel->fod_backlight_flag && !panel->fod_hbm_enabled)
+		rc = dsi_panel_update_backlight(panel,
+			enable ? panel->dc_threshold : panel->last_bl_lvl);
+
+	return rc;
+}
+#endif
+
 static int panel_disp_param_send_lock(struct dsi_panel *panel, int param)
 {
 	int rc = 0;
@@ -4890,16 +4912,10 @@ static int panel_disp_param_send_lock(struct dsi_panel *panel, int param)
 	switch (temp) {
 #ifdef CONFIG_PANEL_DC_DIMMING
 	case DISPPARAM_DC_LAYER_ON:
-		pr_info("panel dc layer on\n");
-		panel->dc_dimming_enabled = true;
-		if (panel->last_bl_lvl < panel->dc_threshold)
-			rc = dsi_panel_update_backlight(panel, panel->dc_threshold);
+		rc = dsi_panel_set_dc_dimming_locked(panel, true);
 		break;
 	case DISPPARAM_DC_LAYER_OFF:
-		pr_info("panel dc layer off\n");
-		panel->dc_dimming_enabled = false;
-		if (panel->last_bl_lvl < panel->dc_threshold)
-			rc = dsi_panel_update_backlight(panel, panel->last_bl_lvl);
+		rc = dsi_panel_set_dc_dimming_locked(panel, false);
 		break;
 #endif
 	default:
@@ -4955,6 +4971,7 @@ static int panel_disp_param_send_lock(struct dsi_panel *panel, int param)
 	switch (temp) {
 	case DISPPARAM_HBM_ON:
 		pr_info("hbm on\n");
+		panel->user_hbm_enabled = true;
 		if (!panel->fod_hbm_enabled)
 			rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_DISP_HBM_ON);
 		panel->skip_dimmingon = STATE_DIM_BLOCK;
@@ -4971,14 +4988,19 @@ static int panel_disp_param_send_lock(struct dsi_panel *panel, int param)
 		break;
 	case DISPPARAM_HBM_FOD_OFF:
 		pr_info("hbm fod off\n");
+		panel->fod_hbm_enabled = false;
+		panel->fod_hbm_off_time = ktime_add_ms(ktime_get(), panel->fod_off_dimming_delay);
+		if (panel->user_hbm_enabled) {
+			rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_DISP_HBM_ON);
+			panel->skip_dimmingon = STATE_DIM_BLOCK;
+			break;
+		}
 		if (panel->elvss_dimming_check_enable) {
 			rc = dsi_display_write_panel(panel, &panel->hbm_fod_off);
 		} else {
 			rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_DISP_HBM_FOD_OFF);
 		}
 		panel->skip_dimmingon = STATE_DIM_RESTORE;
-		panel->fod_hbm_enabled = false;
-		panel->fod_hbm_off_time = ktime_add_ms(ktime_get(), panel->fod_off_dimming_delay);
 
 		{
 			struct dsi_display *display = NULL;
@@ -5001,19 +5023,32 @@ static int panel_disp_param_send_lock(struct dsi_panel *panel, int param)
 		break;
 	case DISPPARAM_HBM_OFF:
 		pr_info("hbm off\n");
-		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_DISP_HBM_OFF);
-		panel->skip_dimmingon = STATE_DIM_RESTORE;
+		panel->user_hbm_enabled = false;
+		if (!panel->fod_hbm_enabled) {
+			rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_DISP_HBM_OFF);
+			panel->skip_dimmingon = STATE_DIM_RESTORE;
+		}
 		break;
 	case DISPPARAM_DC_ON:
+#ifdef CONFIG_PANEL_DC_DIMMING
+		rc = dsi_panel_set_dc_dimming_locked(panel, true);
+#else
 		if (!panel->dim_layer_replace_dc) {
 			pr_info("DC on\n");
 			panel->dc_enable = true;
 		}
+#endif
 		break;
 	case DISPPARAM_DC_OFF:
+#ifdef CONFIG_PANEL_DC_DIMMING
+		rc = dsi_panel_set_dc_dimming_locked(panel, false);
+		panel->dc_enable = false;
+		panel->crc_flag = true;
+#else
 		pr_info("DC off\n");
 		panel->dc_enable = false;
 		panel->crc_flag = true;
+#endif
 		break;
 	case DISPPARAN_FOD_FLAG:
 		panel->fodflag = param & 0x1;
@@ -5301,6 +5336,7 @@ int dsi_panel_enable(struct dsi_panel *panel)
 		panel->panel_initialized = true;
 
 	panel->fod_hbm_enabled = false;
+	panel->user_hbm_enabled = false;
 	panel->fod_dimlayer_hbm_enabled = false;
 	panel->in_aod = false;
 	panel->skip_dimmingon = STATE_NONE;
@@ -5406,6 +5442,7 @@ int dsi_panel_disable(struct dsi_panel *panel)
 	panel->panel_initialized = false;
 	panel->skip_dimmingon = STATE_NONE;
 	panel->fod_hbm_enabled = false;
+	panel->user_hbm_enabled = false;
 	panel->fod_dimlayer_hbm_enabled = false;
 	panel->in_aod = false;
 	panel->fod_backlight_flag = false;

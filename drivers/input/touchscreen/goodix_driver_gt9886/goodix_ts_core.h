@@ -772,6 +772,7 @@ int goodix_ts_fb_notifier_callback(struct notifier_block *self,
 extern void goodix_msg_printf(const char *fmt, ...);
 int goodix_gesture_enable(bool enable);
 
+int goodix_sync_ic_stat(struct goodix_ts_core *core_data);
 int goodix_check_gesture_stat(bool enable);
 
 int goodix_get_lockdowninfo(struct goodix_ts_core *ts_core);

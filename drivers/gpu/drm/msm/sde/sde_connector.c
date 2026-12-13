@@ -2935,49 +2935,66 @@ static uint32_t brightness_to_dc_alpha(uint32_t brightness)
 		brightness_dc_alpha_lut[i-1].alpha, brightness_dc_alpha_lut[i].alpha);
 }
 
+static struct dsi_display *sde_connector_dc_get_dsi_display(
+		struct drm_connector *connector)
+{
+	struct sde_connector *c_conn;
+	struct drm_encoder *encoder;
+	struct dsi_bridge *c_bridge;
+
+	if (!connector)
+		return NULL;
+
+	c_conn = to_sde_connector(connector);
+	if (c_conn->connector_type != DRM_MODE_CONNECTOR_DSI)
+		return NULL;
+
+	if (c_conn->display)
+		return (struct dsi_display *)c_conn->display;
+
+	encoder = connector->encoder ? connector->encoder : c_conn->encoder;
+	if (!encoder || !encoder->bridge)
+		return NULL;
+
+	c_bridge = to_dsi_bridge(encoder->bridge);
+	return c_bridge ? c_bridge->display : NULL;
+}
+
+bool sde_connector_is_dc_dimming_active(struct drm_connector *connector)
+{
+	struct dsi_display *display = sde_connector_dc_get_dsi_display(connector);
+
+	if (!display || !display->panel)
+		return false;
+
+	return display->panel->dc_dimming_enabled && !display->panel->in_aod;
+}
+
 void sde_connector_dc_get_current_alpha(struct drm_connector *connector,
 			uint32_t brightness, uint32_t *alpha)
 {
-	struct dsi_display *display = NULL;
-	struct dsi_bridge *c_bridge = NULL;
+	struct dsi_display *display;
 
-	if (!connector || !connector->encoder || !connector->encoder->bridge) {
-		SDE_ERROR("Invalid connector/encoder/bridge ptr\n");
+	*alpha = 0;
+	display = sde_connector_dc_get_dsi_display(connector);
+	if (!display || !display->panel)
 		return;
-	}
-
-	c_bridge = to_dsi_bridge(connector->encoder->bridge);
-	display = c_bridge->display;
-
-	if (!display || !display->panel) {
-		SDE_ERROR("invalid display/panel ptr\n");
-		return;
-	}
 
 	*alpha = brightness_to_dc_alpha(brightness);
-	return;
 }
 
 void sde_connector_dc_get_current_backlight(struct drm_connector *connector, uint32_t *brightness)
 {
-	struct sde_connector *c_conn = to_sde_connector(connector);
-	struct dsi_panel *panel = NULL;
-	struct dsi_display *display = NULL;
-	struct dsi_bridge *c_bridge = NULL;
+	struct sde_connector *c_conn;
+	struct dsi_panel *panel;
+	struct dsi_display *display;
 
-	if (!connector || !connector->encoder || !connector->encoder->bridge) {
-		SDE_ERROR("Invalid connector/encoder/bridge ptr\n");
+	*brightness = 0;
+	display = sde_connector_dc_get_dsi_display(connector);
+	if (!display || !display->panel)
 		return;
-	}
 
-	c_bridge = to_dsi_bridge(connector->encoder->bridge);
-	display = c_bridge->display;
-
-	if (!display || !display->panel) {
-		SDE_ERROR("invalid display/panel ptr\n");
-		return;
-	}
-
+	c_conn = to_sde_connector(connector);
 	panel = display->panel;
 	if (panel->in_aod || !panel->dc_dimming_enabled) {
 		*brightness = panel->dc_threshold;

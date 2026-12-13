@@ -17,14 +17,14 @@
 #define SDE_HW_KCAL_INIT_A_RED		(256)
 #define SDE_HW_KCAL_INIT_A_GREEN	(256)
 #define SDE_HW_KCAL_INIT_A_BLUE		(256)
-#define SDE_HW_KCAL_INIT_B_RED		(248)
-#define SDE_HW_KCAL_INIT_B_GREEN	(236)
+#define SDE_HW_KCAL_INIT_B_RED		(256)
+#define SDE_HW_KCAL_INIT_B_GREEN	(256)
 #define SDE_HW_KCAL_INIT_B_BLUE		(256)
-#define SDE_HW_KCAL_INIT_C_RED		(242)
-#define SDE_HW_KCAL_INIT_C_GREEN	(218)
+#define SDE_HW_KCAL_INIT_C_RED		(256)
+#define SDE_HW_KCAL_INIT_C_GREEN	(256)
 #define SDE_HW_KCAL_INIT_C_BLUE		(256)
-#define SDE_HW_KCAL_INIT_D_RED		(236)
-#define SDE_HW_KCAL_INIT_D_GREEN	(200)
+#define SDE_HW_KCAL_INIT_D_RED		(256)
+#define SDE_HW_KCAL_INIT_D_GREEN	(256)
 #define SDE_HW_KCAL_INIT_D_BLUE		(256)
 
 #define SDE_HW_KCAL_INIT_HUE		(0)
@@ -76,6 +76,11 @@ struct sde_hw_kcal *sde_hw_kcal_get(void);
 struct drm_msm_pa_hsic sde_hw_kcal_hsic_struct(void);
 
 /**
+ * sde_hw_kcal_hsic_active() - check whether user customized KCAL HSIC.
+ */
+bool sde_hw_kcal_hsic_active(void);
+
+/**
  * sde_hw_kcal_pcc_adjust() - change rgb colors according to kcal setup.
  * @data: data array of pcc coefficients.
  * @plane: index of pcc color plane.
@@ -96,6 +101,11 @@ static inline struct sde_hw_kcal sde_hw_kcal_get(void)
 static inline struct drm_msm_pa_hsic sde_hw_kcal_hsic_struct(void)
 {
 	return (struct drm_msm_pa_hsic) { .flags = 0 };
+}
+
+static inline bool sde_hw_kcal_hsic_active(void)
+{
+	return false;
 }
 
 static inline void sde_hw_kcal_pcc_adjust(u32 *data, int plane)

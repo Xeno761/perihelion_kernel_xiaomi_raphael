@@ -1223,7 +1223,8 @@ static ssize_t gtp_fod_status_store(struct device *dev,
 
 	//goodix_ts_input_report(core_data->input_dev,&ts_event->event_data.touch_data);
 	core_data->gesture_enabled = core_data->double_wakeup |
-				     core_data->fod_status;
+				     core_data->fod_status |
+				     core_data->aod_status;
 	goodix_check_gesture_stat(!!core_data->fod_status);
 
 	return count;
@@ -1249,9 +1250,13 @@ static void goodix_switch_mode_work(struct work_struct *work)
 	if (value >= INPUT_EVENT_WAKUP_MODE_OFF &&
 	    value <= INPUT_EVENT_WAKUP_MODE_ON) {
 		info->double_wakeup = value - INPUT_EVENT_WAKUP_MODE_OFF;
-		info->gesture_enabled = info->double_wakeup | info->fod_status;
-		/*goodix_gesture_enable(!!info->gesture_enabled);*/
+		info->gesture_enabled = info->double_wakeup |
+					info->fod_status |
+					info->aod_status;
+		if (atomic_read(&info->suspend_stat) != TP_NO_SUSPEND)
+			goodix_sync_ic_stat(info);
 	}
+	kfree(ms);
 }
 
 static int goodix_input_event(struct input_dev *dev, unsigned int type,
@@ -1610,14 +1615,16 @@ int goodix_ts_suspend(struct goodix_ts_core *core_data)
 			r = ext_module->funcs->before_suspend(core_data,
 							      ext_module);
 			if (r == EVT_CANCEL_SUSPEND) {
-				if (core_data->double_wakeup &&
-				    core_data->fod_status) {
+				bool fod_or_aod = core_data->fod_status ||
+						  core_data->aod_status;
+
+				if (core_data->double_wakeup && fod_or_aod) {
 					atomic_set(&core_data->suspend_stat,
 						   TP_GESTURE_DBCLK_FOD);
 				} else if (core_data->double_wakeup) {
 					atomic_set(&core_data->suspend_stat,
 						   TP_GESTURE_DBCLK);
-				} else if (core_data->fod_status) {
+				} else if (fod_or_aod) {
 					atomic_set(&core_data->suspend_stat,
 						   TP_GESTURE_FOD);
 				}
@@ -1798,7 +1805,10 @@ static int goodix_bl_state_chg_callback(struct notifier_block *nb,
 	if (data && core_data) {
 		ts_info("%s val:%lu, blank:%u\n", __func__, val, blank->event_type);
 		if (blank->event_type == BACKLIGHT_OFF &&
-		    (atomic_read(&core_data->suspend_stat) && core_data->fod_status)) {
+		    (atomic_read(&core_data->suspend_stat) &&
+		     core_data->fod_status &&
+		     !core_data->double_wakeup &&
+		     !core_data->aod_status)) {
 			ts_info("%s BACKLIGHT OFF, disable irq\n", __func__);
 			goodix_ts_irq_enable(core_data, false);
 		} else
@@ -2113,9 +2123,12 @@ static int gtp_set_cur_value(int gtp_mode, int gtp_value)
 	int i = 0;
 
 	struct goodix_ts_device *dev = goodix_core_data->ts_dev;
-	/*
 	if (gtp_mode == Touch_Fod_Enable && goodix_core_data && gtp_value >= 0) {
-		ts_info("set fod status");
+		ts_info("set fod status:%d", gtp_value);
+		xiaomi_touch_interfaces.touch_mode[gtp_mode][SET_CUR_VALUE] =
+			gtp_value;
+		xiaomi_touch_interfaces.touch_mode[gtp_mode][GET_CUR_VALUE] =
+			gtp_value;
 		goodix_core_data->fod_status = gtp_value;
 		goodix_core_data->gesture_enabled = goodix_core_data->double_wakeup |
 			goodix_core_data->fod_status | goodix_core_data->aod_status;
@@ -2123,14 +2136,17 @@ static int gtp_set_cur_value(int gtp_mode, int gtp_value)
 		return 0;
 	}
 	if (gtp_mode == Touch_Aod_Enable && goodix_core_data && gtp_value >= 0) {
-		ts_info("set aod status");
+		ts_info("set aod status:%d", gtp_value);
+		xiaomi_touch_interfaces.touch_mode[gtp_mode][SET_CUR_VALUE] =
+			gtp_value;
+		xiaomi_touch_interfaces.touch_mode[gtp_mode][GET_CUR_VALUE] =
+			gtp_value;
 		goodix_core_data->aod_status = gtp_value;
 		goodix_core_data->gesture_enabled = goodix_core_data->double_wakeup |
 			goodix_core_data->fod_status | goodix_core_data->aod_status;
 		goodix_check_gesture_stat(!!goodix_core_data->aod_status);
 		return 0;
 	}
-*/
 	if (gtp_mode >= Touch_Mode_NUM && gtp_mode < 0) {
 		ts_err("gtp mode is error:%d", gtp_mode);
 		return -EINVAL;

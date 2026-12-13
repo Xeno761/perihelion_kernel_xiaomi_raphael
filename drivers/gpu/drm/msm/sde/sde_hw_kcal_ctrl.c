@@ -72,6 +72,15 @@ struct drm_msm_pa_hsic sde_hw_kcal_hsic_struct(void)
 	};
 }
 
+bool sde_hw_kcal_hsic_active(void)
+{
+	return kcal_lut_data.enabled &&
+	       (kcal_lut_data.hsic.hue != SDE_HW_KCAL_INIT_HUE ||
+		kcal_lut_data.hsic.saturation != SDE_HW_KCAL_INIT_ADJ ||
+		kcal_lut_data.hsic.value != SDE_HW_KCAL_INIT_ADJ ||
+		kcal_lut_data.hsic.contrast != SDE_HW_KCAL_INIT_ADJ);
+}
+
 static inline int kcal_need_update(void)
 {
 	cur_refresh_rate = dsi_panel_get_refresh_rate();
@@ -88,20 +97,14 @@ static inline void kcal_data_transformer(u32 pigment[], u32 *palette, int plane)
 {
 	int offset;
 
-	switch (cur_refresh_rate) {
-	case 75:
-		offset = 3;
-		break;
-	case 90:
-		offset = 6;
-		break;
-	case 102:
-		offset = 9;
-		break;
-	default:
+	if (cur_refresh_rate <= 60)
 		offset = 0;
-		break;
-	}
+	else if (cur_refresh_rate <= 75)
+		offset = 3;
+	else if (cur_refresh_rate <= 90)
+		offset = 6;
+	else
+		offset = 9;
 
 	palette[plane] = pigment[plane + offset];
 	prev_palette[plane] = palette[plane];
@@ -152,6 +155,7 @@ static ssize_t store_##node(struct device *dev,			\
 									\
 	kcal_lut_data.object = val;					\
 									\
+	call_count = 0;							\
 	kcal_force_update();                                            \
 									\
 	return count;							\
@@ -216,6 +220,7 @@ static ssize_t store_kcal(struct device *dev,
 	pcc->d_green = max(d_kcal_g, kcal_lut_data.min_value);
 	pcc->d_blue  = max(d_kcal_b, kcal_lut_data.min_value);
 
+	call_count = 0;
 	kcal_force_update();
 
 	return count;

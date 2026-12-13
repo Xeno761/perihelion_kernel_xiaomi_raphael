@@ -933,6 +933,7 @@ int sde_connector_update_hbm(struct sde_connector *c_conn);
 void sde_connector_fod_notify(struct drm_connector *connector);
 
 #ifdef CONFIG_PANEL_DC_DIMMING
+bool sde_connector_is_dc_dimming_active(struct drm_connector *connector);
 void sde_connector_dc_get_current_backlight(struct drm_connector *connector, uint32_t *brightness);
 void sde_connector_dc_get_current_alpha(struct drm_connector *connector, uint32_t brightness, uint32_t *alpha);
 #endif

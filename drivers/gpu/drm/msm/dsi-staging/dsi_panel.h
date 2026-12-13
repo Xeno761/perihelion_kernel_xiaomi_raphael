@@ -242,6 +242,7 @@ struct dsi_panel {
 	s32 backlight_delta;
 
 	bool fod_hbm_enabled; /* prevent set DISPPARAM_DOZE_BRIGHTNESS_HBM/LBM in FOD HBM */
+	bool user_hbm_enabled; /* keep user HBM active across FOD unlock */
 	bool fod_dimlayer_enabled;
 	bool fod_dimlayer_hbm_enabled;
 	u32 fod_ui_ready;
