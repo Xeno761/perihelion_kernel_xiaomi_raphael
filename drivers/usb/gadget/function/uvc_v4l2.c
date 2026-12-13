@@ -100,24 +100,28 @@ uvc_v4l2_get_format(struct file *file, void *fh, struct v4l2_format *fmt)
 	return 0;
 }
 
-static int
-uvc_v4l2_set_format(struct file *file, void *fh, struct v4l2_format *fmt)
+static struct uvc_format *uvc_v4l2_find_format(u32 pixelformat)
 {
-	struct video_device *vdev = video_devdata(file);
-	struct uvc_device *uvc = video_get_drvdata(vdev);
-	struct uvc_video *video = &uvc->video;
-	struct uvc_format *format;
-	unsigned int imagesize;
-	unsigned int bpl;
 	unsigned int i;
 
 	for (i = 0; i < ARRAY_SIZE(uvc_formats); ++i) {
-		format = &uvc_formats[i];
-		if (format->fcc == fmt->fmt.pix.pixelformat)
-			break;
+		if (uvc_formats[i].fcc == pixelformat)
+			return &uvc_formats[i];
 	}
 
-	if (i == ARRAY_SIZE(uvc_formats)) {
+	return NULL;
+}
+
+static int
+uvc_v4l2_fill_format(struct v4l2_format *fmt, struct uvc_format **out_format,
+		     unsigned int *out_bpl, unsigned int *out_imagesize)
+{
+	struct uvc_format *format;
+	unsigned int imagesize;
+	unsigned int bpl;
+
+	format = uvc_v4l2_find_format(fmt->fmt.pix.pixelformat);
+	if (!format) {
 		printk(KERN_INFO "Unsupported format 0x%08x.\n",
 			fmt->fmt.pix.pixelformat);
 		return -EINVAL;
@@ -126,17 +130,47 @@ uvc_v4l2_set_format(struct file *file, void *fh, struct v4l2_format *fmt)
 	bpl = format->bpp * fmt->fmt.pix.width / 8;
 	imagesize = bpl ? bpl * fmt->fmt.pix.height : fmt->fmt.pix.sizeimage;
 
-	video->fcc = format->fcc;
-	video->bpp = format->bpp;
-	video->width = fmt->fmt.pix.width;
-	video->height = fmt->fmt.pix.height;
-	video->imagesize = imagesize;
-
 	fmt->fmt.pix.field = V4L2_FIELD_NONE;
 	fmt->fmt.pix.bytesperline = bpl;
 	fmt->fmt.pix.sizeimage = imagesize;
 	fmt->fmt.pix.colorspace = V4L2_COLORSPACE_SRGB;
 	fmt->fmt.pix.priv = 0;
+
+	if (out_format)
+		*out_format = format;
+	if (out_bpl)
+		*out_bpl = bpl;
+	if (out_imagesize)
+		*out_imagesize = imagesize;
+
+	return 0;
+}
+
+static int
+uvc_v4l2_try_format(struct file *file, void *fh, struct v4l2_format *fmt)
+{
+	return uvc_v4l2_fill_format(fmt, NULL, NULL, NULL);
+}
+
+static int
+uvc_v4l2_set_format(struct file *file, void *fh, struct v4l2_format *fmt)
+{
+	struct video_device *vdev = video_devdata(file);
+	struct uvc_device *uvc = video_get_drvdata(vdev);
+	struct uvc_video *video = &uvc->video;
+	struct uvc_format *format;
+	unsigned int imagesize;
+	int ret;
+
+	ret = uvc_v4l2_fill_format(fmt, &format, NULL, &imagesize);
+	if (ret)
+		return ret;
+
+	video->fcc = format->fcc;
+	video->bpp = format->bpp;
+	video->width = fmt->fmt.pix.width;
+	video->height = fmt->fmt.pix.height;
+	video->imagesize = imagesize;
 
 	return 0;
 }
@@ -265,6 +299,7 @@ const struct v4l2_ioctl_ops uvc_v4l2_ioctl_ops = {
 	.vidioc_querycap = uvc_v4l2_querycap,
 	.vidioc_g_fmt_vid_out = uvc_v4l2_get_format,
 	.vidioc_s_fmt_vid_out = uvc_v4l2_set_format,
+	.vidioc_try_fmt_vid_out = uvc_v4l2_try_format,
 	.vidioc_reqbufs = uvc_v4l2_reqbufs,
 	.vidioc_querybuf = uvc_v4l2_querybuf,
 	.vidioc_qbuf = uvc_v4l2_qbuf,
@@ -287,6 +322,9 @@ uvc_v4l2_open(struct file *file)
 	struct uvc_device *uvc = video_get_drvdata(vdev);
 	struct uvc_file_handle *handle;
 
+	if (!uvc->func.config)
+		return -ENODEV;
+
 	handle = kzalloc(sizeof(*handle), GFP_KERNEL);
 	if (handle == NULL)
 		return -ENOMEM;
@@ -298,6 +336,7 @@ uvc_v4l2_open(struct file *file)
 	file->private_data = &handle->vfh;
 
 	uvc_function_connect(uvc);
+	uvc->func_connected = true;
 	return 0;
 }
 
@@ -320,6 +359,9 @@ uvc_v4l2_release(struct file *file)
 	v4l2_fh_del(&handle->vfh);
 	v4l2_fh_exit(&handle->vfh);
 	kfree(handle);
+
+	uvc->func_connected = false;
+	wake_up_interruptible(&uvc->func_connected_queue);
 
 	return 0;
 }

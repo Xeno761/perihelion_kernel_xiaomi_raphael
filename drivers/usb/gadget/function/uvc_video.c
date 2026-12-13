@@ -187,6 +187,10 @@ uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 	case 0:
 		break;
 
+	case -EXDEV:
+		printk(KERN_DEBUG "VS request missed xfer.\n");
+		break;
+
 	case -ESHUTDOWN:	/* disconnect from host. */
 		printk(KERN_DEBUG "VS request cancelled.\n");
 		uvcg_queue_cancel(queue, 1);
@@ -199,14 +203,21 @@ uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 		goto requeue;
 	}
 
+	if (!video->ep->enabled)
+		goto requeue;
+
 	spin_lock_irqsave(&video->queue.irqlock, flags);
 	buf = uvcg_queue_head(&video->queue);
-	if (buf == NULL) {
+	if (buf != NULL) {
+		video->encode(req, video, buf);
+	} else if (!(queue->flags & UVC_QUEUE_DISCONNECTED) &&
+		   !video->max_payload_size) {
+		/* Keep ISOC transfers active with zero-length packets. */
+		req->length = 0;
+	} else {
 		spin_unlock_irqrestore(&video->queue.irqlock, flags);
 		goto requeue;
 	}
-
-	video->encode(req, video, buf);
 
 	ret = uvcg_video_ep_queue(video, req);
 	spin_unlock_irqrestore(&video->queue.irqlock, flags);
@@ -325,13 +336,21 @@ int uvcg_video_pump(struct uvc_video *video)
 		 * request, protected by the video queue irqlock.
 		 */
 		spin_lock_irqsave(&queue->irqlock, flags);
-		buf = uvcg_queue_head(queue);
-		if (buf == NULL) {
+		if (!video->ep->enabled) {
 			spin_unlock_irqrestore(&queue->irqlock, flags);
 			break;
 		}
-
-		video->encode(req, video, buf);
+		buf = uvcg_queue_head(queue);
+		if (buf != NULL) {
+			video->encode(req, video, buf);
+		} else if (!(queue->flags & UVC_QUEUE_DISCONNECTED) &&
+			   !video->max_payload_size) {
+			/* Keep ISOC transfers active with zero-length packets. */
+			req->length = 0;
+		} else {
+			spin_unlock_irqrestore(&queue->irqlock, flags);
+			break;
+		}
 
 		/* Queue the USB request */
 		ret = uvcg_video_ep_queue(video, req);

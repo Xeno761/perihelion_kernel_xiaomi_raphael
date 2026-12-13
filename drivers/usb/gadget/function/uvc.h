@@ -163,6 +163,9 @@ struct uvc_device {
 	/* Events */
 	unsigned int event_length;
 	unsigned int event_setup_out : 1;
+
+	bool func_connected;
+	wait_queue_head_t func_connected_queue;
 };
 
 static inline struct uvc_device *to_uvc(struct usb_function *f)
