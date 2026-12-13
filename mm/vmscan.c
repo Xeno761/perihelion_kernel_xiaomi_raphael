@@ -124,6 +124,11 @@ struct scan_control {
 	/* Proactive reclaim can allocate an mm walk without waiting for aging. */
 	unsigned int proactive:1;
 
+#ifdef CONFIG_MEMCG
+	/* Swappiness override for proactive reclaim. Always use sc_swappiness(). */
+	int *proactive_swappiness;
+#endif
+
 #ifdef CONFIG_LRU_GEN
 	/* Slab pages excluded from subtree reclaim efficiency. */
 	unsigned long nr_reclaimed_slab;
@@ -209,6 +214,13 @@ static bool sane_reclaim(struct scan_control *sc)
 #endif
 	return false;
 }
+
+static int sc_swappiness(struct scan_control *sc, struct mem_cgroup *memcg)
+{
+	if (sc->proactive && sc->proactive_swappiness)
+		return *sc->proactive_swappiness;
+	return mem_cgroup_swappiness(memcg);
+}
 #else
 static bool global_reclaim(struct scan_control *sc)
 {
@@ -218,6 +230,11 @@ static bool global_reclaim(struct scan_control *sc)
 static bool sane_reclaim(struct scan_control *sc)
 {
 	return true;
+}
+
+static inline int sc_swappiness(struct scan_control *sc, struct mem_cgroup *memcg)
+{
+	return vm_swappiness;
 }
 #endif
 
@@ -2615,7 +2632,7 @@ static void get_scan_count(struct lruvec *lruvec, struct mem_cgroup *memcg,
 			   struct scan_control *sc, unsigned long *nr,
 			   unsigned long *lru_pages)
 {
-	int swappiness = mem_cgroup_swappiness(memcg);
+	int swappiness = sc_swappiness(sc, memcg);
 	struct zone_reclaim_stat *reclaim_stat = &lruvec->reclaim_stat;
 	u64 fraction[ANON_AND_FILE];
 	u64 denominator = 0;	/* gcc */
@@ -2891,7 +2908,7 @@ static int get_swappiness(struct lruvec *lruvec, struct scan_control *sc)
 	if (mem_cgroup_get_nr_swap_pages(memcg) < MIN_LRU_BATCH)
 		return 0;
 
-	return mem_cgroup_swappiness(memcg);
+	return sc_swappiness(sc, memcg);
 }
 
 static int get_nr_gens(struct lruvec *lruvec, int type)
@@ -6874,10 +6891,12 @@ unsigned long mem_cgroup_shrink_node(struct mem_cgroup *memcg,
 	return sc.nr_reclaimed;
 }
 
-unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
-					   unsigned long nr_pages,
-					   gfp_t gfp_mask,
-					   bool may_swap)
+static unsigned long __try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
+						    unsigned long nr_pages,
+						    gfp_t gfp_mask,
+						    bool may_swap,
+						    bool proactive,
+						    int *swappiness)
 {
 #ifdef CONFIG_LRU_GEN
 	struct reclaim_state reclaim_state = { 0 };
@@ -6898,6 +6917,10 @@ unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
 		.may_writepage = !laptop_mode,
 		.may_unmap = 1,
 		.may_swap = may_swap,
+		.proactive = proactive,
+#ifdef CONFIG_MEMCG
+		.proactive_swappiness = swappiness,
+#endif
 	};
 
 	/*
@@ -6931,6 +6954,25 @@ unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
 	trace_mm_vmscan_memcg_reclaim_end(nr_reclaimed);
 
 	return nr_reclaimed;
+}
+
+unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
+					   unsigned long nr_pages,
+					   gfp_t gfp_mask,
+					   bool may_swap)
+{
+	return __try_to_free_mem_cgroup_pages(memcg, nr_pages, gfp_mask,
+						may_swap, false, NULL);
+}
+
+unsigned long try_to_free_mem_cgroup_pages_swappiness(struct mem_cgroup *memcg,
+						      unsigned long nr_pages,
+						      gfp_t gfp_mask,
+						      bool may_swap,
+						      int *swappiness)
+{
+	return __try_to_free_mem_cgroup_pages(memcg, nr_pages, gfp_mask,
+						may_swap, true, swappiness);
 }
 #endif
 

@@ -64,6 +64,7 @@
 #include <linux/oom.h>
 #include <linux/lockdep.h>
 #include <linux/file.h>
+#include <linux/parser.h>
 #include <linux/tracehook.h>
 #include "internal.h"
 #include <net/sock.h>
@@ -5419,31 +5420,68 @@ static ssize_t memory_max_write(struct kernfs_open_file *of,
 	return nbytes;
 }
 
+enum {
+	MEMORY_RECLAIM_SWAPPINESS = 0,
+	MEMORY_RECLAIM_NULL,
+};
+
+static const match_table_t memory_reclaim_tokens = {
+	{ MEMORY_RECLAIM_SWAPPINESS, "swappiness=%d" },
+	{ MEMORY_RECLAIM_NULL, NULL },
+};
+
 static ssize_t memory_reclaim(struct kernfs_open_file *of, char *buf,
 			      size_t nbytes, loff_t off)
 {
 	struct mem_cgroup *memcg = mem_cgroup_from_css(of_css(of));
 	unsigned int nr_retries = MEM_CGROUP_RECLAIM_RETRIES;
 	unsigned long nr_to_reclaim, reclaimed = 0;
-	int err;
+	int swappiness = -1;
+	char *old_buf, *start;
+	substring_t args[MAX_OPT_ARGS];
 
 	buf = strstrip(buf);
-	if (!buf[0])
+
+	old_buf = buf;
+	nr_to_reclaim = memparse(buf, &buf) / PAGE_SIZE;
+	if (buf == old_buf)
 		return -EINVAL;
 
-	err = page_counter_memparse(buf, "max", &nr_to_reclaim);
-	if (err)
-		return err;
+	buf = strstrip(buf);
+
+	while ((start = strsep(&buf, " ")) != NULL) {
+		if (!strlen(start))
+			continue;
+		switch (match_token(start, memory_reclaim_tokens, args)) {
+		case MEMORY_RECLAIM_SWAPPINESS:
+			if (swappiness != -1 || match_int(&args[0], &swappiness))
+				return -EINVAL;
+			if (swappiness < MIN_SWAPPINESS ||
+			    swappiness > MAX_SWAPPINESS)
+				return -EINVAL;
+			break;
+		default:
+			return -EINVAL;
+		}
+	}
 
 	while (reclaimed < nr_to_reclaim) {
+		unsigned long batch_size = (nr_to_reclaim - reclaimed) / 4;
 		unsigned long nr_reclaimed;
 
 		if (signal_pending(current))
 			return -EINTR;
 
-		nr_reclaimed = try_to_free_mem_cgroup_pages(memcg,
-				min(nr_to_reclaim - reclaimed, SWAP_CLUSTER_MAX * 4),
-				GFP_KERNEL, true);
+		/*
+		 * On the final retry, drain per-CPU LRU caches so recently
+		 * dirtied or unmapped pages become reclaimable before -EAGAIN.
+		 */
+		if (!nr_retries)
+			lru_add_drain_all();
+
+		nr_reclaimed = try_to_free_mem_cgroup_pages_swappiness(memcg,
+				batch_size, GFP_KERNEL, true,
+				swappiness == -1 ? NULL : &swappiness);
 		if (!nr_reclaimed && !nr_retries--)
 			return -EAGAIN;
 
