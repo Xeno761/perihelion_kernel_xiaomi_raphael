@@ -1,0 +1,52 @@
+#ifndef MANAGER_SIGN_H
+#define MANAGER_SIGN_H
+
+// Official tiann/KernelSU
+#define EXPECTED_SIZE_OFFICIAL 0x033b
+#define EXPECTED_HASH_OFFICIAL "c371061b19d8c7d7d6133c6a9bafe198fa944e50c1b31c9d8daa8d7f1fc2d2d6"
+
+// Baka-SU/BakaSU & ReSukiSU
+#define EXPECTED_SIZE_BAKASU 0x0377
+#define EXPECTED_HASH_BAKASU "d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64"
+
+// KernelSU-Next official release
+#define EXPECTED_SIZE_KSUNEXT 0x03e6
+#define EXPECTED_HASH_KSUNEXT "79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7"
+
+// LyraVoid/FinaSU
+#define EXPECTED_SIZE_FINASU 0x02cc
+#define EXPECTED_HASH_FINASU "2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458"
+
+// SukiSU-Ultra/SukiSU-Ultra
+#define EXPECTED_SIZE_SUKISU 0x035c
+#define EXPECTED_HASH_SUKISU "947ae944f3de4ed4c21a7e4f7953ecf351bfa2b36239da37a34111ad29993eef"
+
+// Xiaogugtfgdfhgrh/MikSU (MilkSU v0.2.6+)
+#define EXPECTED_SIZE_MILKSU 0x03cb
+#define EXPECTED_HASH_MILKSU "86330097ea9dd3046a802d6ba1d9fd897dd5df87a5930b674d819179550a0d0f"
+
+// Wild KSU v3.1.2
+#define EXPECTED_SIZE_WILDKSU 0x0381
+#define EXPECTED_HASH_WILDKSU "52d52c546f75448464566da175d72b2c147bc5cb55a10886941da2a20ca2efac"
+
+// KernelSU-Next Alt / Debug key
+#define EXPECTED_SIZE_KSUNEXT_ALT 0x0135
+#define EXPECTED_HASH_KSUNEXT_ALT "a6ed6cedaaffa928d69a92a2df5cf2891ffb1f588d523cf5978706d75c918a52"
+
+enum ksu_manager_sig_index {
+    KSU_SIG_BAKASU = 0,
+    KSU_SIG_OFFICIAL = 1,
+    KSU_SIG_KSUNEXT = 2,
+    KSU_SIG_FINASU = 3,
+    KSU_SIG_SUKISU = 4,
+    KSU_SIG_MILKSU = 5,
+    KSU_SIG_WILDKSU = 6,
+    KSU_SIG_KSUNEXT_ALT = 7,
+};
+
+typedef struct {
+    unsigned size;
+    const char *sha256;
+} apk_sign_key_t;
+
+#endif /* MANAGER_SIGN_H */
