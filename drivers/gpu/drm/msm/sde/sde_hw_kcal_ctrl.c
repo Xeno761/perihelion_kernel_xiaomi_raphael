@@ -101,7 +101,7 @@ static inline void kcal_data_transformer(u32 pigment[], u32 *palette, int plane)
 		offset = 0;
 	else if (cur_refresh_rate <= 75)
 		offset = 3;
-	else if (cur_refresh_rate <= 90)
+	else if (cur_refresh_rate <= 85)
 		offset = 6;
 	else
 		offset = 9;

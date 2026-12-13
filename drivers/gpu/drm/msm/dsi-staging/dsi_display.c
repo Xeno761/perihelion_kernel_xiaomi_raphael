@@ -6921,6 +6921,10 @@ int dsi_display_set_mode(struct dsi_display *display,
 	}
 
 	memcpy(display->panel->cur_mode, &adj_mode, sizeof(adj_mode));
+	WRITE_ONCE(cur_refresh_rate, adj_mode.timing.refresh_rate);
+#ifdef CONFIG_DRM_MSM_KCAL_CTRL
+	kcal_force_update();
+#endif
 error:
 	mutex_unlock(&display->display_lock);
 	return rc;
@@ -7741,6 +7745,8 @@ int dsi_display_enable(struct dsi_display *display)
 		dsi_panel_acquire_panel_lock(display->panel);
 
 		display->panel->panel_initialized = true;
+		WRITE_ONCE(cur_refresh_rate,
+			   display->panel->cur_mode->timing.refresh_rate);
 		pr_debug("cont splash enabled, display enable not required\n");
 
 		if (panel->elvss_dimming_check_enable) {
