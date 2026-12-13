@@ -1320,6 +1320,24 @@ long populate_vma_page_range(struct vm_area_struct *vma,
 				NULL, NULL, locked);
 }
 
+long faultin_page_range(struct mm_struct *mm, unsigned long start,
+			unsigned long end, bool write, int *locked)
+{
+	unsigned long nr_pages = (end - start) / PAGE_SIZE;
+	unsigned int gup_flags;
+
+	VM_BUG_ON(start & ~PAGE_MASK);
+	VM_BUG_ON(end   & ~PAGE_MASK);
+	VM_BUG_ON(!rwsem_is_locked(&mm->mmap_sem));
+
+	gup_flags = FOLL_TOUCH | FOLL_POPULATE | FOLL_HWPOISON;
+	if (write)
+		gup_flags |= FOLL_WRITE;
+
+	return __get_user_pages_locked(current, mm, start, nr_pages, NULL, NULL,
+				       locked, true, gup_flags);
+}
+
 /*
  * __mm_populate - populate and/or mlock pages within a range of address space.
  *

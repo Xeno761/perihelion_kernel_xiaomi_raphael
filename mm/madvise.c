@@ -52,6 +52,8 @@ static int madvise_need_mmap_write(int behavior)
 	case MADV_COLD:
 	case MADV_PAGEOUT:
 	case MADV_FREE:
+	case MADV_POPULATE_READ:
+	case MADV_POPULATE_WRITE:
 		return 0;
 	default:
 		/* be safe, default to 1. list exceptions explicitly */
@@ -1000,6 +1002,8 @@ madvise_behavior_valid(int behavior)
 	case MADV_FREE:
 	case MADV_COLD:
 	case MADV_PAGEOUT:
+	case MADV_POPULATE_READ:
+	case MADV_POPULATE_WRITE:
 #ifdef CONFIG_KSM
 	case MADV_MERGEABLE:
 	case MADV_UNMERGEABLE:
@@ -1102,6 +1106,52 @@ process_madvise_behavior_valid(int behavior)
  *  -EBADF  - map exists, but area maps something that isn't a file.
  *  -EAGAIN - a kernel resource was temporarily unavailable.
  */
+static long madvise_populate(struct mm_struct *mm, unsigned long start,
+			     unsigned long end, int behavior)
+{
+	const bool write = behavior == MADV_POPULATE_WRITE;
+	int locked = 1;
+	long pages;
+
+	while (start < end) {
+		struct vm_area_struct *vma = find_vma(mm, start);
+
+		if (!vma || start < vma->vm_start)
+			return -ENOMEM;
+		if (vma->vm_flags & (VM_IO | VM_PFNMAP))
+			return -EINVAL;
+		if (write ? !(vma->vm_flags & VM_WRITE) :
+			    !(vma->vm_flags & VM_READ))
+			return -EINVAL;
+
+		pages = faultin_page_range(mm, start, min(end, vma->vm_end),
+					   write, &locked);
+		if (!locked) {
+			down_read(&mm->mmap_sem);
+			locked = 1;
+		}
+		if (pages < 0) {
+			switch (pages) {
+			case -EINTR:
+			case -ERESTARTSYS:
+				return -EINTR;
+			case -EINVAL:
+				return -EINVAL;
+			case -EHWPOISON:
+				return -EHWPOISON;
+			case -ENOMEM:
+				return -ENOMEM;
+			default:
+				return -EFAULT;
+			}
+		}
+		if (!pages)
+			return -EFAULT;
+		start += pages * PAGE_SIZE;
+	}
+	return 0;
+}
+
 int do_madvise(struct mm_struct *mm, unsigned long start, size_t len_in, int behavior)
 {
 	unsigned long end, tmp;
@@ -1173,6 +1223,10 @@ int do_madvise(struct mm_struct *mm, unsigned long start, size_t len_in, int beh
 		prev = vma;
 
 	blk_start_plug(&plug);
+	if (behavior == MADV_POPULATE_READ || behavior == MADV_POPULATE_WRITE) {
+		error = madvise_populate(mm, start, end, behavior);
+		goto out;
+	}
 	for (;;) {
 		/* Still start < end. */
 		error = -ENOMEM;
