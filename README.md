@@ -1,77 +1,133 @@
+<div align="center">
+
 # Perihelion Kernel
 
-A longevity-focused Linux `4.14.357` (OpenELA ELTS) kernel for the **Xiaomi Redmi K20 Pro / Mi 9T Pro / K20 Pro Premium Edition** (`raphael` / `raphaelin`, Snapdragon 855).
+### Xiaomi Redmi K20 Pro / Mi 9T Pro (`raphael` / `raphaelin`) | Snapdragon 855 (SM8150)
 
-Built to keep the device fast, cool, dependable, and compatible with modern Android features, USB accessories, and gaming/emulation workloads.
+[![Release](https://img.shields.io/github/v/release/Xeno761/perihelion_kernel_xiaomi_raphael?style=flat-square)](https://github.com/Xeno761/perihelion_kernel_xiaomi_raphael/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-4.14.357--ELTS-blue?style=flat-square)](https://github.com/openela/kernel-lts)
+[![License](https://img.shields.io/badge/License-GPL--2.0-green?style=flat-square)](COPYING)
 
-> **Supported Hardware:** All `raphael` and `raphaelin` models (`6 GB / 8 GB / 12 GB` RAM, China / Global / India SKUs, with or without NFC). No baseband guard.
+[Download](https://github.com/Xeno761/perihelion_kernel_xiaomi_raphael/releases/latest) | [Which File to Pick](#which-file-should-i-download) | [Installation](#installation) | [Features](#features) | [FAQ](#faq) | [Building](#building-from-source)
+
+</div>
+
+---
+
+## Overview
+
+**Perihelion Kernel** is a longevity-focused Linux `4.14.357` (OpenELA ELTS) custom kernel for the **Xiaomi Redmi K20 Pro / Mi 9T Pro / K20 Pro Premium Edition**, built on [Zundamon-Evo](https://github.com/HeliumStudio-Dev/kernel_xiaomi_raphael) and modernized with selective upstream Linux (`4.19`–`7.x`), CAF/SM8150, and community backports.
+
+It is designed for daily-driver reliability—smooth display and touch response, cool thermals, strong overnight standby, fast charging, and modern Android, USB, container, and Windows emulation support.
+
+| Component | Details |
+| --- | --- |
+| Target Devices | Redmi K20 Pro / Mi 9T Pro / K20 Pro Premium Edition (`raphael` / `raphaelin`) |
+| SoC & Architecture | Qualcomm Snapdragon 855 / 855+ (`SM8150`, ARM64 `aarch64`) |
+| Supported Hardware | `6 GB / 8 GB / 12 GB` RAM; CN / Global / India SKUs; NFC & non-NFC |
+| Kernel Base | Linux `4.14.357` OpenELA ELTS (`-Perihelion-v3.2-elts`) |
+| Toolchain | LLVM / Clang 21 + `ld.lld` ThinLTO (`-mtune=cortex-a76`) |
+| Package Format | AnyKernel3 flashable `.zip` (`Image.gz-dtb` + `dtbo.img`; keeps ROM ramdisk intact) |
+
+> [!NOTE]
+> Perihelion includes **no baseband guard** and supports all `raphael` / `raphaelin` RAM capacities, regional SKUs, and NFC variants in a single build per variant.
 
 ---
 
 ## Which File Should I Download?
 
-Download the matching `.zip` from the [**Releases page**](https://github.com/Xeno761/perihelion_kernel_xiaomi_raphael/releases) based on **two choices**:
+Download the matching `.zip` from the [**Latest Release**](https://github.com/Xeno761/perihelion_kernel_xiaomi_raphael/releases/latest) based on **two simple choices**:
 
-### 1. Your ROM's Partition Layout (`dynamic` vs `legacy`)
-- **`dynamic`** — For **Android 17** custom ROMs using **Retrofit Dynamic Partitions** (`super` partition). *(Targeted for Android 17; untested on older Android versions.)*
-- **`legacy`** — For classic **non-dynamic partition** ROMs (`system` / `vendor` / `cust`), including older Android & MIUI builds (includes Android 12 `netd` networking fix).
+### 1. Partition Layout (`dynamic` vs `legacy`)
+- **`dynamic`** — For **Android 17** ROMs using **Retrofit Dynamic Partitions** (`super` partition). *(Targeted for Android 17; untested on older Android versions.)*
+- **`legacy`** — For classic **non-dynamic partition** ROMs (`system` / `vendor` / `cust`), including older Android & MIUI builds (includes the Android 12 `netd` / eBPF compatibility fix).
 
 ### 2. Root Preference (`root` vs `noroot`)
 - **`root`** — Includes unified **KernelSU / BakaSU / FinaSU** multi-manager root support, **SUSFS**, and **NoMount**.
 - **`noroot`** — Completely **root-free** build with KernelSU, SUSFS, and NoMount stripped out at compile time.
 
-| Release Zip | Partition Layout | Root Included | Best For |
-|---|---|---|---|
+| Release Zip | Partition Layout | Root Included | Recommended For |
+| --- | --- | --- | --- |
 | `Perihelion-v3.2-elts-dynamic-root-*.zip` | Dynamic (`super`) | Yes | Android 17 dynamic ROMs with KernelSU |
 | `Perihelion-v3.2-elts-dynamic-noroot-*.zip` | Dynamic (`super`) | No | Android 17 dynamic ROMs without root |
-| `Perihelion-v3.2-elts-legacy-root-*.zip` | Legacy (`system`/`vendor`/`cust`) | Yes | Classic non-dynamic ROMs with KernelSU |
-| `Perihelion-v3.2-elts-legacy-noroot-*.zip` | Legacy (`system`/`vendor`/`cust`) | No | Classic non-dynamic ROMs without root |
+| `Perihelion-v3.2-elts-legacy-root-*.zip` | Legacy (`system` / `vendor` / `cust`) | Yes | Classic non-dynamic ROMs with KernelSU |
+| `Perihelion-v3.2-elts-legacy-noroot-*.zip` | Legacy (`system` / `vendor` / `cust`) | No | Classic non-dynamic ROMs without root |
 
 ---
 
-## How to Install (Flash)
+## Installation
 
-1. **Back up** your existing `Boot` and `DTBO` partitions in custom recovery before flashing.
-2. Boot into a custom recovery (TWRP / OrangeFox) that matches your ROM's partition layout (`dynamic` or `legacy`).
-3. Flash your chosen `Perihelion-v3.2-elts-*.zip` *(flashes `boot` and `dtbo` cleanly while leaving your ROM's ramdisk untouched)*.
-4. Reboot and enjoy.
+> [!WARNING]
+> Your bootloader must be unlocked, and you should use a custom recovery (TWRP / OrangeFox) that matches your ROM's partition layout (`dynamic` or `legacy`). Always back up your stock `Boot` and `DTBO` partitions before flashing.
 
----
+### Flashing Steps
+1. Reboot into your custom recovery (**TWRP** / **OrangeFox**).
+2. **(Recommended)** Create a backup of **Boot** and **DTBO**.
+3. Select **Install** and flash your chosen `Perihelion-v3.2-elts-*.zip` *(AnyKernel3 updates `boot` and `dtbo` cleanly while leaving your ROM's ramdisk untouched)*.
+4. **Reboot System** — no data wipe or Magisk re-flash is required unless switching root setups.
 
-## What Perihelion Improves
-
-### Display, Touch & Fingerprint
-- Restores **60 / 69 / 75 / 81 / 90 Hz** refresh rate modes on the `ea8076` OLED panel.
-- Calibrates high-refresh-rate (`69–90 Hz`) colors to reduce green tint while keeping `60 Hz` neutral, and keeps color calibration updated across seamless refresh-rate switches.
-- Fixes Xiaomi DC dimming backlight freeze bugs, preserves fingerprint High Brightness Mode (HBM) on unlock, and improves Double-Tap-to-Wake (DT2W) when AOD / FOD is active.
-
-### Battery, Charging & Standby
-- Supports **hardware bypass charging** (with an automatic 10% battery safety floor), **9V USB-PD** fast charging, and **battery health (SOH)** reporting.
-- Fixes **Samsung 25W / 45W PD+PPS** charger connect/disconnect loops.
-- Improves deep-sleep (`s2idle`) efficiency by throttling redundant wakeups, handling wakeup interrupts cleanly during suspend, and using a balanced `300 Hz` kernel tick.
-
-### Gaming, Emulation & Controllers
-- Built-in **`/dev/ntsync`** synchronization driver (with 64-object waits) and a higher default process memory-map ceiling (`262144`) for Windows emulation (**Wine / Proton / Winlator / Box64**).
-- Backports explicit **DMA-BUF sync file** import/export for modern **Vulkan / Mesa Turnip** graphics pipelines and tunes Adreno GPU scheduling.
-- Plug-and-play support for **Sony DualSense & DualSense Edge**, **Xbox One / Elite 2 / Series S|X** gamepads, and **USB UASP** high-speed external drives.
-
-### USB Webcam
-- Supports Android **DeviceAsWebcam** (use your phone as a USB webcam) as well as external **USB UVC webcams** connected via OTG.
-
-### Memory, Storage, Networking & Containers
-- Enables **MGLRU** memory management, **ZRAM** multi-compressor support, per-cgroup **PSI** (`memory.pressure` / `cpu.pressure` / `io.pressure`), and proactive `memory.reclaim` (`swappiness=`).
-- Enables full **ARMv8 Crypto Extensions** (`AES`, `SHA1/2/512`, `GHASH`, `CRC32`) and **ChaCha20-NEON** for faster storage encryption and VPN throughput.
-- Out-of-the-box support for **EROFS**, **F2FS** (LZ4/LZ4HC/ZSTD compression), **EXT4**, **OverlayFS**, **FUSE**, **NTFS3**, **exFAT**, **Btrfs**, **SquashFS**, **CIFS/SMB3.1.1**, **NFS v3/v4**, and legacy `sdcardfs`.
-- Upgrades TCP congestion control to **BBRv3** with **CAKE / FQ** scheduling, plus full **Docker / DroidSpaces** container readiness (namespaces, cgroup v2 controllers, WireGuard, nftables), modern `memfd` execution sealing (`F_SEAL_EXEC` / `MFD_NOEXEC_SEAL`), `MADV_POPULATE_READ` / `MADV_POPULATE_WRITE`, and Binder extended error reporting.
+### Rollback
+If anything goes wrong or you want to return to your ROM's original kernel:
+1. Reboot into custom recovery.
+2. Restore your **Boot** and **DTBO** backup (or dirty-flash your ROM's `boot.img` and `dtbo.img`).
+3. Reboot.
 
 ---
 
-## Building from Source (For Developers)
+## Features
+
+### 1. Display, Touch & Fingerprint (`ea8076` OLED)
+- **60 / 69 / 75 / 81 / 90 Hz Refresh Rates:** Restores full multi-Hz OLED panel timings.
+- **Anti-Green-Tint High-Hz Calibration:** Tuned default KCAL color calibration for `69 / 75 / 81 / 90 Hz` (keeping `60 Hz` stock-neutral) and refreshes colors cleanly during seamless refresh-rate switches.
+- **DC Dimming & FOD Fixes:** Fixes Xiaomi DC dimming backlight freeze bugs, preserves High Brightness Mode (HBM) smoothly during fingerprint unlock, and improves Double-Tap-to-Wake (DT2W) reliability when AOD or FOD is active.
+
+### 2. Battery, Charging & Deep Sleep
+- **Hardware Bypass Charging:** Supports hardware-level bypass charging with an automatic **10% battery safety floor**, plus **battery health (SOH)** reporting.
+- **Fast Charging Stability:** Supports **9V USB-PD** and fixes **Samsung 25W / 45W PD+PPS** charger connect/disconnect loops.
+- **Standby & Power Efficiency:** Throttles redundant `s2idle` wakeups, cleanly aborts suspend on incoming wakeup interrupts, improves idle timekeeping handoff, and uses a balanced **300 Hz** kernel tick.
+
+### 3. Gaming, Adreno GPU & Windows Emulation
+- **Mainline `/dev/ntsync`:** Built-in NT synchronization driver (with 64-object waits) for smoother Windows game emulation in **Wine / Proton / Winlator / Box64**.
+- **Higher Memory Map Limit:** Raises default `vm.max_map_count` (`262144`) out of the box for heavy emulators and desktop translation layers.
+- **Modern Graphics Sync:** Backports explicit **DMA-BUF sync file** export/import ioctls for **Vulkan / Mesa Turnip** pipelines, paired with Adreno KGSL workqueue and IRQ tuning.
+- **Controllers & External Drives:** Plug-and-play support for **Sony DualSense & DualSense Edge**, **Xbox One / Elite 2 / Series S|X** controllers, and **USB UASP** high-speed external SSDs.
+
+### 4. USB Webcam Support
+- **DeviceAsWebcam:** Full Android USB webcam gadget support (`f_uvc` / `uvc_configfs` with `function_name`, composite interface normalization, and stable ISOC streaming) so your phone can act as a USB webcam.
+- **External USB Webcams:** Built-in USB Video Class (**UVC**) host support for external webcams over OTG.
+
+### 5. Memory, Storage & Hardware Encryption
+- **Modern Memory Management:** Enables **MGLRU**, **ZRAM** multi-compressor support, proactive cgroup v2 `memory.reclaim` (`swappiness=`), `MADV_POPULATE_READ` / `MADV_POPULATE_WRITE`, and per-cgroup **PSI** (`memory.pressure` / `cpu.pressure` / `io.pressure`).
+- **Hardware-Accelerated Crypto:** Enables **ARMv8 Crypto Extensions** (`AES`, `SHA1/2/512`, `GHASH`, `CRC32`) and **ChaCha20-NEON** for faster encryption, storage checks, and VPN throughput.
+- **Broad Filesystem Support:** Native support for **EROFS**, **F2FS** (LZ4/LZ4HC/ZSTD compression), **EXT4**, **OverlayFS**, **FUSE**, **NTFS3**, **exFAT**, **Btrfs**, **SquashFS**, **CIFS/SMB3.1.1**, **NFS v3/v4**, and legacy `sdcardfs`.
+
+### 6. Networking, Security & Containers
+- **Fast Networking:** TCP **BBRv3** congestion control with **CAKE / FQ** queue disciplines and tuned socket buffer ceilings.
+- **Android Platform & App Compatibility:** Modern eBPF networking, Binder extended error reporting, complete `memfd_create` execution sealing (`F_SEAL_EXEC` / `MFD_NOEXEC_SEAL`), and modern mount APIs.
+- **Docker & DroidSpaces Ready:** Full Linux namespaces, cgroup v2 controllers, SysV/POSIX IPC, binfmt, WireGuard, bridge netfilter, and `nftables` NAT/masquerading.
+- **Hardening:** SLAB freelist hardening, speculation mitigations, and strict SELinux enforcement.
+
+---
+
+## FAQ
+
+- **Will flashing Perihelion wipe my data?**  
+  No. Flashing the AnyKernel3 zip only updates `boot` and `dtbo`; your apps, data, and ROM ramdisk stay intact.
+- **Which variant should I choose if I want zero root traces?**  
+  Pick a **`noroot`** zip (`dynamic-noroot` or `legacy-noroot`). All KernelSU, SUSFS, and NoMount code and symbols are completely excluded at compile time.
+- **Can I switch between `root` and `noroot` later?**  
+  Yes. Simply flash the `root` or `noroot` zip for your matching partition layout (`dynamic` or `legacy`) in recovery and reboot.
+- **Do I need a specific firmware or baseband version?**  
+  No baseband check is enforced—Perihelion works across China, Global, and India (`raphaelin`) variants.
+
+---
+
+## Building from Source
 
 ### Branches & Defconfigs
 
-| Branch | Defconfig | Partition Target | Root |
-|---|---|---|---|
+| Branch | Defconfig | Partition Layout | Root |
+| --- | --- | --- | --- |
 | `perihelion-main` | `raphael_defconfig` | Dynamic (`super`, Android 17 target) | Yes |
 | `perihelion-main` | `raphael_noroot_defconfig` | Dynamic (`super`, Android 17 target) | No |
 | `perihelion-legacy` | `raphael_defconfig` | Legacy (`system` / `vendor` / `cust`) | Yes |
@@ -100,4 +156,13 @@ For a root-free build, replace `raphael_defconfig` with `raphael_noroot_defconfi
 - [HeliumStudio / Zundamon-Evo](https://github.com/HeliumStudio-Dev/kernel_xiaomi_raphael) — Base SM8150 / `raphael` kernel tree
 - [OpenELA](https://github.com/openela/kernel-lts) & Linux Stable — `4.14` ELTS maintenance & upstream backports
 - [BakaSU](https://github.com/Xeno761/BakaSU) / KernelSU / FinaSU / [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) / NoMount
-- [DroidSpaces](https://github.com/Droidspaces/droidspaces-backports), [Sultan Alsawaf](https://github.com/kerneltoast/android_kernel_google_floral), David Hildenbrand (`MADV_POPULATE`), Elizabeth Figura (`ntsync`), Jason Ekstrand (`dma-buf` sync file), Evolution X, and Paragon NTFS3
+- [DroidSpaces](https://github.com/Droidspaces/droidspaces-backports), [Sultan Alsawaf](https://github.com/kerneltoast/android_kernel_google_floral), David Hildenbrand (`MADV_POPULATE`), Elizabeth Figura (`ntsync`), Jason Ekstrand (`dma-buf` sync file), Evolution X, Paragon NTFS3, and [osm0sis](https://github.com/osm0sis/AnyKernel3) (`AnyKernel3`)
+
+---
+
+## Disclaimer
+
+```text
+Your warranty is void. You are responsible for flashing custom software on your device.
+Always keep a backup of your stock Boot and DTBO partitions before making modifications.
+```
