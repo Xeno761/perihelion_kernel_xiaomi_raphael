@@ -1907,6 +1907,15 @@ static void binder_free_transaction(struct binder_transaction *t)
 	binder_stats_deleted(BINDER_STAT_TRANSACTION);
 }
 
+static void binder_set_extended_error(struct binder_extended_error *ee,
+				      uint32_t id, uint32_t command,
+				      int32_t param)
+{
+	ee->id = id;
+	ee->command = command;
+	ee->param = param;
+}
+
 static void binder_send_failed_reply(struct binder_transaction *t,
 				     uint32_t error_code)
 {
@@ -1926,6 +1935,9 @@ static void binder_send_failed_reply(struct binder_transaction *t,
 			binder_pop_transaction_ilocked(target_thread, t);
 			if (target_thread->reply_error.cmd == BR_OK) {
 				target_thread->reply_error.cmd = error_code;
+				binder_set_extended_error(&target_thread->ee,
+					t->debug_id, error_code,
+					error_code == BR_DEAD_REPLY ? 0 : -EPROTO);
 				binder_enqueue_thread_work_ilocked(
 					target_thread,
 					&target_thread->reply_error.work);
@@ -4057,10 +4069,18 @@ err_invalid_target_handle:
 	BUG_ON(thread->return_error.cmd != BR_OK);
 	if (in_reply_to) {
 		binder_restore_priority(thread, &in_reply_to->saved_priority);
+		binder_inner_proc_lock(proc);
+		binder_set_extended_error(&thread->ee, in_reply_to->debug_id,
+					  return_error, return_error_param);
+		binder_inner_proc_unlock(proc);
 		thread->return_error.cmd = BR_TRANSACTION_COMPLETE;
 		binder_enqueue_thread_work(thread, &thread->return_error.work);
 		binder_send_failed_reply(in_reply_to, return_error);
 	} else {
+		binder_inner_proc_lock(proc);
+		binder_set_extended_error(&thread->ee, t_debug_id,
+					  return_error, return_error_param);
+		binder_inner_proc_unlock(proc);
 		thread->return_error.cmd = return_error;
 		binder_enqueue_thread_work(thread, &thread->return_error.work);
 	}
@@ -4544,6 +4564,10 @@ static int binder_thread_write(struct binder_proc *proc,
 				if (death == NULL) {
 					WARN_ON(thread->return_error.cmd !=
 						BR_OK);
+					binder_inner_proc_lock(proc);
+					binder_set_extended_error(&thread->ee,
+						0, BR_ERROR, -ENOMEM);
+					binder_inner_proc_unlock(proc);
 					thread->return_error.cmd = BR_ERROR;
 					binder_enqueue_thread_work(
 						thread,
@@ -6160,6 +6184,20 @@ static long binder_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		binder_inner_proc_lock(proc);
 		proc->oneway_spam_detection_enabled = (bool)enable;
 		binder_inner_proc_unlock(proc);
+		break;
+	}
+	case BINDER_GET_EXTENDED_ERROR: {
+		struct binder_extended_error ee;
+
+		binder_inner_proc_lock(proc);
+		ee = thread->ee;
+		memset(&thread->ee, 0, sizeof(thread->ee));
+		binder_inner_proc_unlock(proc);
+
+		if (copy_to_user(ubuf, &ee, sizeof(ee))) {
+			ret = -EFAULT;
+			goto err;
+		}
 		break;
 	}
 	default:
