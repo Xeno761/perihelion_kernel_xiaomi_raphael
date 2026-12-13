@@ -625,6 +625,14 @@ source "drivers/misc/genwqe/Kconfig"
 source "drivers/misc/echo/Kconfig"
 source "drivers/misc/cxl/Kconfig"
 source "drivers/misc/fpr_FingerprintCard/Kconfig"
+
+config NTSYNC
+	tristate "NT synchronization primitive emulation"
+	help
+	  This module provides kernel support for emulation of Windows NT
+	  synchronization primitives. It is used by Wine / Proton / Box64 /
+	  Winlator via /dev/ntsync.
+
 endmenu
 
 config OKL4_USER_VIPC

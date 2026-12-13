@@ -173,6 +173,10 @@ static long __kgsl_ioctl(struct file *filep, unsigned int cmd,
 	struct adreno_device *adreno_dev = ADRENO_DEVICE(device);
 	long ret;
 
+	if (unlikely(dev_priv->process_priv &&
+		     pid_nr(dev_priv->process_priv->pid) != task_tgid_nr(current)))
+		return -EPERM;
+
 	if (cmd == IOCTL_KGSL_GPU_COMMAND &&
 	    READ_ONCE(device->state) != KGSL_STATE_ACTIVE)
 		kgsl_schedule_work(&adreno_dev->pwr_on_work);
