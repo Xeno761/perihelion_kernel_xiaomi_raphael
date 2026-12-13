@@ -44,6 +44,8 @@ enum print_reason {
 
 #define DEFAULT_VOTER			"DEFAULT_VOTER"
 #define USER_VOTER			"USER_VOTER"
+#define USER_CHG_DISABLE_VOTER		"USER_CHG_DISABLE_VOTER"
+#define BYPASS_VOTER			"BYPASS_VOTER"
 #define PD_VOTER			"PD_VOTER"
 #define DCP_VOTER			"DCP_VOTER"
 #define CP_VOTER			"CP_VOTER"
@@ -708,6 +710,13 @@ struct smb_charger {
 	struct delayed_work	dc_plug_out_delay_work;
 	struct delayed_work	report_soc_decimal_work;
 	struct delayed_work	usbov_dbc_work;
+
+	/* Perihelion hardware bypass charging */
+	bool			bypass_charge_manual;
+	bool			bypass_charge_active;
+	int			bypass_charge_limit;
+	int			bypass_charge_hysteresis;
+	struct mutex		bypass_lock;
 	struct delayed_work	role_reversal_check;
 	struct delayed_work	pr_swap_detach_work;
 	struct delayed_work	pr_lock_clear_work;
@@ -1274,4 +1283,5 @@ int smblib_init(struct smb_charger *chg);
 int smblib_deinit(struct smb_charger *chg);
 int smblib_get_prop_wireless_fw_version(struct smb_charger *chg,
 					union power_supply_propval *val);
+void smblib_eval_bypass_charging(struct smb_charger *chg);
 #endif /* __SMB5_CHARGER_H */

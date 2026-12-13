@@ -815,38 +815,6 @@ static int smblib_usb_pd_adapter_allowance_override(struct smb_charger *chg,
 	return rc;
 }
 
-static int smblib_set_adapter_allowance(struct smb_charger *chg,
-					u8 allowed_voltage)
-{
-	int rc = 0;
-
-	/* PMI632 only support max. 9V */
-	if (chg->chg_param.smb_version == PMI632_SUBTYPE) {
-		switch (allowed_voltage) {
-		case USBIN_ADAPTER_ALLOW_12V:
-		case USBIN_ADAPTER_ALLOW_9V_TO_12V:
-			allowed_voltage = USBIN_ADAPTER_ALLOW_9V;
-			break;
-		case USBIN_ADAPTER_ALLOW_5V_OR_12V:
-		case USBIN_ADAPTER_ALLOW_5V_OR_9V_TO_12V:
-			allowed_voltage = USBIN_ADAPTER_ALLOW_5V_OR_9V;
-			break;
-		case USBIN_ADAPTER_ALLOW_5V_TO_12V:
-			allowed_voltage = USBIN_ADAPTER_ALLOW_5V_TO_9V;
-			break;
-		}
-	}
-
-	rc = smblib_write(chg, USBIN_ADAPTER_ALLOW_CFG_REG, allowed_voltage);
-	if (rc < 0) {
-		smblib_err(chg, "Couldn't write 0x%02x to USBIN_ADAPTER_ALLOW_CFG rc=%d\n",
-			allowed_voltage, rc);
-		return rc;
-	}
-
-	return rc;
-}
-
 #define MICRO_5V	5000000
 #define MICRO_9V	9000000
 #define MICRO_12V	12000000
@@ -5725,8 +5693,7 @@ int smblib_set_prop_pd_active(struct smb_charger *chg,
 	if (!chg->fake_usb_insertion)
 		smblib_update_usb_type(chg);
 
-	smblib_usb_pd_adapter_allowance_override(chg,
-			!!chg->pd_active ? FORCE_5V : FORCE_NULL);
+	smblib_usb_pd_adapter_allowance_override(chg, FORCE_NULL);
 	smblib_update_usb_type(chg);
 
 #ifdef CONFIG_THERMAL
@@ -6382,7 +6349,7 @@ unsuspend_input:
 		rc = smblib_force_vbus_voltage(chg, FORCE_5V_BIT);
 		if (rc < 0)
 			pr_err("Failed to force 5V\n");
-		rc = smblib_set_adapter_allowance(chg, USBIN_ADAPTER_ALLOW_5V);;
+		rc = smblib_usb_pd_adapter_allowance_override(chg, FORCE_5V);
 		if (rc < 0)
 			pr_err("Failed to set adapter allowance to 5V\n");
 		rc = smblib_set_opt_switcher_freq(chg, chg->chg_freq.freq_5V);
@@ -6752,6 +6719,8 @@ irqreturn_t usb_plugin_irq_handler(int irq, void *data)
 		smblib_usb_plugin_hard_reset_locked(chg);
 	else
 		smblib_usb_plugin_locked(chg);
+
+	smblib_eval_bypass_charging(chg);
 
 	return IRQ_HANDLED;
 }
@@ -8751,12 +8720,75 @@ out:
 	vote(chg->awake_votable, OTG_DELAY_VOTER, false, 0);
 }
 
+void smblib_eval_bypass_charging(struct smb_charger *chg)
+{
+	union power_supply_propval pval = { 0, };
+	bool usb_present, want_bypass, changed;
+	int soc = -1, rc, resume_soc;
+
+	if (!chg || !chg->chg_disable_votable)
+		return;
+
+	mutex_lock(&chg->bypass_lock);
+
+	rc = smblib_get_prop_usb_present(chg, &pval);
+	usb_present = (rc >= 0) && !!pval.intval;
+
+	if (!usb_present) {
+		want_bypass = false;
+	} else {
+		pval.intval = 0;
+		rc = smblib_get_prop_batt_capacity(chg, &pval);
+		if (rc >= 0)
+			soc = pval.intval;
+
+		if (soc < 0) {
+			want_bypass = false;
+		} else if (chg->bypass_charge_manual) {
+			if (soc <= 10) {
+				pr_info("perihelion_bypass: SoC %d%% <= 10%% floor, resuming charging\n",
+					soc);
+				chg->bypass_charge_manual = false;
+				want_bypass = false;
+			} else {
+				want_bypass = true;
+			}
+		} else if (chg->bypass_charge_limit >= 20) {
+			resume_soc = max(15,
+				chg->bypass_charge_limit - chg->bypass_charge_hysteresis);
+			if (soc >= chg->bypass_charge_limit)
+				want_bypass = true;
+			else if (soc <= resume_soc)
+				want_bypass = false;
+			else
+				want_bypass = chg->bypass_charge_active;
+		} else {
+			want_bypass = false;
+		}
+	}
+
+	changed = (want_bypass != chg->bypass_charge_active);
+	chg->bypass_charge_active = want_bypass;
+
+	vote(chg->chg_disable_votable, BYPASS_VOTER, want_bypass, 0);
+	if (!chg->cp_disable_votable)
+		chg->cp_disable_votable = find_votable("CP_DISABLE");
+	if (chg->cp_disable_votable)
+		vote(chg->cp_disable_votable, BYPASS_VOTER, want_bypass, 0);
+
+	mutex_unlock(&chg->bypass_lock);
+
+	if (changed && chg->batt_psy)
+		power_supply_changed(chg->batt_psy);
+}
+
 static void bms_update_work(struct work_struct *work)
 {
 	struct smb_charger *chg = container_of(work, struct smb_charger,
 						bms_update_work);
 
 	smblib_suspend_on_debug_battery(chg);
+	smblib_eval_bypass_charging(chg);
 
 	if (chg->batt_psy)
 		power_supply_changed(chg->batt_psy);
@@ -9710,6 +9742,11 @@ int smblib_init(struct smb_charger *chg)
 	mutex_init(&chg->dpdm_lock);
 	spin_lock_init(&chg->typec_pr_lock);
 	mutex_init(&chg->dcin_aicl_lock);
+	mutex_init(&chg->bypass_lock);
+	chg->bypass_charge_manual = false;
+	chg->bypass_charge_active = false;
+	chg->bypass_charge_limit = 0;
+	chg->bypass_charge_hysteresis = 3;
 	INIT_WORK(&chg->bms_update_work, bms_update_work);
 	INIT_WORK(&chg->pl_update_work, pl_update_work);
 	INIT_WORK(&chg->jeita_update_work, jeita_update_work);

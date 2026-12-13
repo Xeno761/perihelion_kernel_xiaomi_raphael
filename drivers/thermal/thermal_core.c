@@ -74,6 +74,7 @@ struct screen_monitor sm;
 
 static atomic_t switch_mode = ATOMIC_INIT(10);
 static atomic_t temp_state = ATOMIC_INIT(0);
+static atomic_t balance_mode = ATOMIC_INIT(0);
 static char boost_buf[128];
 
 /*
@@ -1685,17 +1686,18 @@ static DEVICE_ATTR(sconfig, 0664,
 
 static ssize_t
 thermal_boost_show(struct device *dev,
-				      struct device_attribute *attr, char *buf)
+		   struct device_attribute *attr, char *buf)
 {
-	return snprintf(buf, PAGE_SIZE, boost_buf);
+	return scnprintf(buf, PAGE_SIZE, "%s", boost_buf);
 }
 
 static ssize_t
 thermal_boost_store(struct device *dev,
-				      struct device_attribute *attr, const char *buf, size_t len)
+		    struct device_attribute *attr,
+		    const char *buf, size_t len)
 {
-	int ret;
-	ret = snprintf(boost_buf, 128, buf);
+	scnprintf(boost_buf, sizeof(boost_buf), "%.*s",
+		  (int)min(len, sizeof(boost_buf) - 1), buf);
 	return len;
 }
 
@@ -1754,6 +1756,80 @@ cpu_limits_store(struct device *dev,
 static DEVICE_ATTR(cpu_limits, 0664,
 		   cpu_limits_show, cpu_limits_store);
 
+static ssize_t
+thermal_message_read_zone_temp(const char *const *zones, size_t count, char *buf)
+{
+	struct thermal_zone_device *tz;
+	size_t i;
+	int temp = 0;
+	int ret;
+
+	for (i = 0; i < count; i++) {
+		tz = thermal_zone_get_zone_by_name(zones[i]);
+		if (!IS_ERR(tz)) {
+			ret = thermal_zone_get_temp(tz, &temp);
+			if (!ret)
+				return snprintf(buf, PAGE_SIZE, "%d\n", temp);
+		}
+	}
+
+	return -ENODEV;
+}
+
+static ssize_t
+board_sensor_temp_show(struct device *dev,
+		       struct device_attribute *attr, char *buf)
+{
+	static const char *const zones[] = {
+		"skin-msm-therm", "skin-therm",
+		"skin_msm_therm", "quiet_therm",
+		"xo-therm", "xo_therm",
+	};
+
+	return thermal_message_read_zone_temp(zones, ARRAY_SIZE(zones), buf);
+}
+
+static DEVICE_ATTR(board_sensor_temp, 0444, board_sensor_temp_show, NULL);
+
+static ssize_t
+ambient_sensor_temp_show(struct device *dev,
+			 struct device_attribute *attr, char *buf)
+{
+	static const char *const zones[] = {
+		"xo-therm", "xo_therm",
+		"quiet_therm", "skin-therm",
+	};
+
+	return thermal_message_read_zone_temp(zones, ARRAY_SIZE(zones), buf);
+}
+
+static DEVICE_ATTR(ambient_sensor_temp, 0444, ambient_sensor_temp_show, NULL);
+
+static ssize_t
+thermal_balance_mode_show(struct device *dev,
+			  struct device_attribute *attr, char *buf)
+{
+	return snprintf(buf, PAGE_SIZE, "%d\n", atomic_read(&balance_mode));
+}
+
+static ssize_t
+thermal_balance_mode_store(struct device *dev,
+			   struct device_attribute *attr,
+			   const char *buf, size_t len)
+{
+	int ret, val = 0;
+
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return ret;
+
+	atomic_set(&balance_mode, val);
+	return len;
+}
+
+static DEVICE_ATTR(balance_mode, 0664,
+		   thermal_balance_mode_show, thermal_balance_mode_store);
+
 static int create_thermal_message_node(void)
 {
 	int ret = 0;
@@ -1783,6 +1859,18 @@ static int create_thermal_message_node(void)
 		ret = sysfs_create_file(&thermal_message_dev.kobj, &dev_attr_cpu_limits.attr);
 		if (ret < 0)
 			pr_warn("Thermal: create cpu limits node failed\n");
+
+		ret = sysfs_create_file(&thermal_message_dev.kobj, &dev_attr_board_sensor_temp.attr);
+		if (ret < 0)
+			pr_warn("Thermal: create board_sensor_temp node failed\n");
+
+		ret = sysfs_create_file(&thermal_message_dev.kobj, &dev_attr_ambient_sensor_temp.attr);
+		if (ret < 0)
+			pr_warn("Thermal: create ambient_sensor_temp node failed\n");
+
+		ret = sysfs_create_file(&thermal_message_dev.kobj, &dev_attr_balance_mode.attr);
+		if (ret < 0)
+			pr_warn("Thermal: create balance_mode node failed\n");
 	}
 
 	return ret;
@@ -1790,6 +1878,9 @@ static int create_thermal_message_node(void)
 
 static void destroy_thermal_message_node(void)
 {
+	sysfs_remove_file(&thermal_message_dev.kobj, &dev_attr_balance_mode.attr);
+	sysfs_remove_file(&thermal_message_dev.kobj, &dev_attr_ambient_sensor_temp.attr);
+	sysfs_remove_file(&thermal_message_dev.kobj, &dev_attr_board_sensor_temp.attr);
 	sysfs_remove_file(&thermal_message_dev.kobj, &dev_attr_cpu_limits.attr);
 	sysfs_remove_file(&thermal_message_dev.kobj, &dev_attr_temp_state.attr);
 	sysfs_remove_file(&thermal_message_dev.kobj, &dev_attr_boost.attr);

@@ -1633,6 +1633,10 @@ static int smb5_usb_port_get_prop(struct power_supply *psy,
 				: chg->otg_present ? POWER_SUPPLY_SCOPE_SYSTEM
 				: POWER_SUPPLY_SCOPE_UNKNOWN;
 		break;
+	case POWER_SUPPLY_PROP_SOH:
+		rc = smblib_get_prop_from_bms(chg,
+				POWER_SUPPLY_PROP_SOH, val);
+		break;
 	default:
 		pr_err_ratelimited("Get prop %d is not supported in pc_port\n",
 				psp);
@@ -2321,6 +2325,7 @@ static enum power_supply_property smb5_batt_props[] = {
 	POWER_SUPPLY_PROP_FCC_STEPPER_ENABLE,
 	POWER_SUPPLY_PROP_DC_THERMAL_LEVELS,
  	POWER_SUPPLY_PROP_CHARGING_ENABLED,
+	POWER_SUPPLY_PROP_SOH,
 };
 
 #define DEBUG_ACCESSORY_TEMP_DECIDEGC	250
@@ -2501,6 +2506,10 @@ static int smb5_batt_get_prop(struct power_supply *psy,
 				: chg->otg_present ? POWER_SUPPLY_SCOPE_SYSTEM
 				: POWER_SUPPLY_SCOPE_UNKNOWN;
 		break;
+	case POWER_SUPPLY_PROP_SOH:
+		rc = smblib_get_prop_from_bms(chg,
+				POWER_SUPPLY_PROP_SOH, val);
+		break;
 	default:
 		pr_err("batt power supply prop %d not supported\n", psp);
 		return -EINVAL;
@@ -2570,6 +2579,15 @@ static int smb5_batt_set_prop(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_CHARGING_ENABLED:
 		vote(chg->chg_disable_votable, USER_VOTER, !!!val->intval, 0);
+		/*
+		 * The charge pump charges the battery straight from VBUS and
+		 * doesn't follow CHARGING_ENABLE_CMD, so hold it off too.
+		 */
+		if (!chg->cp_disable_votable)
+			chg->cp_disable_votable = find_votable("CP_DISABLE");
+		if (chg->cp_disable_votable)
+			vote(chg->cp_disable_votable, USER_CHG_DISABLE_VOTER,
+				!val->intval, 0);
 		break;
 	case POWER_SUPPLY_PROP_SET_SHIP_MODE:
 		/* Not in ship mode as long as the device is active */
@@ -2659,6 +2677,110 @@ static const struct power_supply_desc batt_psy_desc = {
 	.property_is_writeable = smb5_batt_prop_is_writeable,
 };
 
+static ssize_t bypass_charging_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct smb_charger *chg = power_supply_get_drvdata(psy);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", chg->bypass_charge_manual ? 1 : 0);
+}
+
+static ssize_t bypass_charging_store(struct device *dev,
+				struct device_attribute *attr,
+				const char *buf, size_t count)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct smb_charger *chg = power_supply_get_drvdata(psy);
+	int val;
+
+	if (kstrtoint(buf, 10, &val))
+		return -EINVAL;
+
+	chg->bypass_charge_manual = !!val;
+	smblib_eval_bypass_charging(chg);
+	return count;
+}
+static DEVICE_ATTR_RW(bypass_charging);
+
+static ssize_t bypass_limit_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct smb_charger *chg = power_supply_get_drvdata(psy);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", chg->bypass_charge_limit);
+}
+
+static ssize_t bypass_limit_store(struct device *dev,
+				struct device_attribute *attr,
+				const char *buf, size_t count)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct smb_charger *chg = power_supply_get_drvdata(psy);
+	int val;
+
+	if (kstrtoint(buf, 10, &val))
+		return -EINVAL;
+
+	if (val != 0 && (val < 20 || val > 100))
+		return -EINVAL;
+
+	chg->bypass_charge_limit = val;
+	smblib_eval_bypass_charging(chg);
+	return count;
+}
+static DEVICE_ATTR_RW(bypass_limit);
+
+static ssize_t bypass_hysteresis_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct smb_charger *chg = power_supply_get_drvdata(psy);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", chg->bypass_charge_hysteresis);
+}
+
+static ssize_t bypass_hysteresis_store(struct device *dev,
+				struct device_attribute *attr,
+				const char *buf, size_t count)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct smb_charger *chg = power_supply_get_drvdata(psy);
+	int val;
+
+	if (kstrtoint(buf, 10, &val) || val < 1 || val > 10)
+		return -EINVAL;
+
+	chg->bypass_charge_hysteresis = val;
+	smblib_eval_bypass_charging(chg);
+	return count;
+}
+static DEVICE_ATTR_RW(bypass_hysteresis);
+
+static ssize_t bypass_active_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct smb_charger *chg = power_supply_get_drvdata(psy);
+
+	smblib_eval_bypass_charging(chg);
+	return scnprintf(buf, PAGE_SIZE, "%d\n", chg->bypass_charge_active ? 1 : 0);
+}
+static DEVICE_ATTR_RO(bypass_active);
+
+static struct attribute *perihelion_bypass_attrs[] = {
+	&dev_attr_bypass_charging.attr,
+	&dev_attr_bypass_limit.attr,
+	&dev_attr_bypass_hysteresis.attr,
+	&dev_attr_bypass_active.attr,
+	NULL,
+};
+
+static const struct attribute_group perihelion_bypass_attr_group = {
+	.attrs = perihelion_bypass_attrs,
+};
+
 static int smb5_init_batt_psy(struct smb5 *chip)
 {
 	struct power_supply_config batt_cfg = {};
@@ -2675,7 +2797,12 @@ static int smb5_init_batt_psy(struct smb5 *chip)
 		return PTR_ERR(chg->batt_psy);
 	}
 
-	return rc;
+	rc = sysfs_create_group(&chg->batt_psy->dev.kobj,
+				&perihelion_bypass_attr_group);
+	if (rc < 0)
+		pr_warn("Couldn't create bypass charging sysfs group rc=%d\n", rc);
+
+	return 0;
 }
 
 /********************************
@@ -4610,8 +4737,9 @@ static void smb5_shutdown(struct platform_device *pdev)
 		smblib_masked_write(chg, TYPE_C_MODE_CFG_REG,
 				TYPEC_POWER_ROLE_CMD_MASK, EN_SNK_ONLY_BIT);
 
-	/*fix PD bug.Set 0x1360 = 0x0c when shutdown*/
+	/*fix PD bug.Set 0x1360 = 0x0c and clear override when shutdown*/
 	smblib_write(chg, USBIN_ADAPTER_ALLOW_CFG_REG, USBIN_ADAPTER_ALLOW_5V_TO_12V);
+	smblib_write(chg, USBIN_ADAPTER_ALLOW_OVERRIDE_REG, FORCE_NULL);
 
 	/* force enable and rerun APSD */
 	smblib_apsd_enable(chg, true);
