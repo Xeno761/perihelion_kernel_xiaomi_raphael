@@ -1036,6 +1036,14 @@ static int shmem_getattr(const struct path *path, struct kstat *stat,
 	return 0;
 }
 
+static inline int memfd_check_seals_mode(unsigned int seals, umode_t old_mode,
+					 umode_t new_mode)
+{
+	if ((seals & F_SEAL_EXEC) && ((old_mode ^ new_mode) & 0111))
+		return -EPERM;
+	return 0;
+}
+
 static int shmem_setattr(struct dentry *dentry, struct iattr *attr)
 {
 	struct inode *inode = d_inode(dentry);
@@ -1046,6 +1054,13 @@ static int shmem_setattr(struct dentry *dentry, struct iattr *attr)
 	error = setattr_prepare(dentry, attr);
 	if (error)
 		return error;
+
+	if (attr->ia_valid & ATTR_MODE) {
+		error = memfd_check_seals_mode(info->seals, inode->i_mode,
+					       attr->ia_mode);
+		if (error)
+			return error;
+	}
 
 	if (S_ISREG(inode->i_mode) && (attr->ia_valid & ATTR_SIZE)) {
 		loff_t oldsize = inode->i_size;
@@ -2763,6 +2778,7 @@ continue_resched:
 }
 
 #define F_ALL_SEALS (F_SEAL_SEAL | \
+		     F_SEAL_EXEC | \
 		     F_SEAL_SHRINK | \
 		     F_SEAL_GROW | \
 		     F_SEAL_WRITE | \
@@ -2817,6 +2833,13 @@ int shmem_add_seals(struct file *file, unsigned int seals)
 		error = -EPERM;
 		goto unlock;
 	}
+
+	/*
+	 * SEAL_EXEC implies SEAL_WRITE, making W^X from the start.
+	 */
+	if ((seals & F_SEAL_EXEC) && (inode->i_mode & 0111))
+		seals |= F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE |
+			 F_SEAL_FUTURE_WRITE;
 
 	if ((seals & F_SEAL_WRITE) && !(info->seals & F_SEAL_WRITE)) {
 		error = mapping_deny_writable(file->f_mapping);
@@ -4052,7 +4075,14 @@ SYSCALL_DEFINE2(memfd_create,
 	file->f_mode |= FMODE_LSEEK | FMODE_PREAD | FMODE_PWRITE;
 	file->f_flags |= O_RDWR | O_LARGEFILE;
 
-	if (flags & (MFD_ALLOW_SEALING | MFD_NOEXEC_SEAL)) {
+	if (flags & MFD_NOEXEC_SEAL) {
+		struct inode *inode = file_inode(file);
+
+		inode->i_mode &= ~0111;
+		info = SHMEM_I(inode);
+		info->seals &= ~F_SEAL_SEAL;
+		info->seals |= F_SEAL_EXEC;
+	} else if (flags & MFD_ALLOW_SEALING) {
 		/*
 		 * flags check at beginning of function ensures
 		 * this is not a hugetlbfs (MFD_HUGETLB) file.
@@ -4060,8 +4090,6 @@ SYSCALL_DEFINE2(memfd_create,
 		info = SHMEM_I(file_inode(file));
 		info->seals &= ~F_SEAL_SEAL;
 	}
-	if (flags & MFD_NOEXEC_SEAL)
-		file_inode(file)->i_mode &= ~0111;
 
 	fd_install(fd, file);
 	kfree(name);
@@ -4239,12 +4267,33 @@ static const struct file_operations shmem_file_operations = {
 #endif
 };
 
+#ifdef CONFIG_TMPFS_POSIX_ACL
+static int shmem_set_acl(struct inode *inode, struct posix_acl *acl, int type)
+{
+	umode_t mode = inode->i_mode;
+	int error;
+
+	if (type == ACL_TYPE_ACCESS && acl) {
+		error = posix_acl_equiv_mode(acl, &mode);
+		if (error < 0)
+			return error;
+		error = memfd_check_seals_mode(SHMEM_I(inode)->seals,
+					       inode->i_mode, mode);
+		if (error)
+			return error;
+	}
+	return simple_set_acl(inode, acl, type);
+}
+#else
+#define shmem_set_acl simple_set_acl
+#endif
+
 static const struct inode_operations shmem_inode_operations = {
 	.getattr	= shmem_getattr,
 	.setattr	= shmem_setattr,
 #ifdef CONFIG_TMPFS_XATTR
 	.listxattr	= shmem_listxattr,
-	.set_acl	= simple_set_acl,
+	.set_acl	= shmem_set_acl,
 #endif
 };
 
@@ -4266,7 +4315,7 @@ static const struct inode_operations shmem_dir_inode_operations = {
 #endif
 #ifdef CONFIG_TMPFS_POSIX_ACL
 	.setattr	= shmem_setattr,
-	.set_acl	= simple_set_acl,
+	.set_acl	= shmem_set_acl,
 #endif
 };
 
@@ -4276,7 +4325,7 @@ static const struct inode_operations shmem_special_inode_operations = {
 #endif
 #ifdef CONFIG_TMPFS_POSIX_ACL
 	.setattr	= shmem_setattr,
-	.set_acl	= simple_set_acl,
+	.set_acl	= shmem_set_acl,
 #endif
 };
 
