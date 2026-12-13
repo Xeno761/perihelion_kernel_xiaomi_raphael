@@ -103,6 +103,7 @@ KBUILD_CFLAGS	+= $(call cc-option,-mabi=lp64)
 KBUILD_AFLAGS	+= $(call cc-option,-mabi=lp64)
 
 KBUILD_CFLAGS	+= -mcpu=cortex-a55
+KBUILD_CFLAGS	+= $(call cc-option,-mtune=cortex-a76)
 
 ifeq ($(CONFIG_SHADOW_CALL_STACK), y)
 KBUILD_CFLAGS	+= -ffixed-x18
