@@ -5419,6 +5419,41 @@ static ssize_t memory_max_write(struct kernfs_open_file *of,
 	return nbytes;
 }
 
+static ssize_t memory_reclaim(struct kernfs_open_file *of, char *buf,
+			      size_t nbytes, loff_t off)
+{
+	struct mem_cgroup *memcg = mem_cgroup_from_css(of_css(of));
+	unsigned int nr_retries = MEM_CGROUP_RECLAIM_RETRIES;
+	unsigned long nr_to_reclaim, reclaimed = 0;
+	int err;
+
+	buf = strstrip(buf);
+	if (!buf[0])
+		return -EINVAL;
+
+	err = page_counter_memparse(buf, "max", &nr_to_reclaim);
+	if (err)
+		return err;
+
+	while (reclaimed < nr_to_reclaim) {
+		unsigned long nr_reclaimed;
+
+		if (signal_pending(current))
+			return -EINTR;
+
+		nr_reclaimed = try_to_free_mem_cgroup_pages(memcg,
+				min(nr_to_reclaim - reclaimed, SWAP_CLUSTER_MAX * 4),
+				GFP_KERNEL, true);
+		if (!nr_reclaimed && !nr_retries--)
+			return -EAGAIN;
+
+		reclaimed += nr_reclaimed;
+		cond_resched();
+	}
+
+	return nbytes;
+}
+
 static int memory_events_show(struct seq_file *m, void *v)
 {
 	struct mem_cgroup *memcg = mem_cgroup_from_css(seq_css(m));
@@ -5573,6 +5608,11 @@ static struct cftype memory_files[] = {
 		.name = "stat",
 		.flags = CFTYPE_NOT_ON_ROOT,
 		.seq_show = memory_stat_show,
+	},
+	{
+		.name = "reclaim",
+		.flags = CFTYPE_NOT_ON_ROOT,
+		.write = memory_reclaim,
 	},
 	{ }	/* terminate */
 };
