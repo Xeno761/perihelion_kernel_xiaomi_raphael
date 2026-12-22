@@ -582,10 +582,38 @@ static ssize_t ffs_ep0_read(struct file *file, char __user *buf,
 			break;
 		}
 
-		if (wait_event_interruptible_exclusive_locked_irq(ffs->ev.waitq,
-							ffs->ev.count)) {
-			ret = -EINTR;
-			break;
+		while (!ffs->ev.count) {
+			spin_unlock_irq(&ffs->ev.waitq.lock);
+			mutex_unlock(&ffs->mutex);
+
+			ret = wait_event_interruptible_exclusive(ffs->ev.waitq,
+					ffs->ev.count ||
+					ffs->state != FFS_ACTIVE ||
+					ffs->setup_state == FFS_SETUP_CANCELLED);
+			if (ret) {
+				kfree(data);
+				return -EINTR;
+			}
+
+			ret = ffs_mutex_lock(&ffs->mutex,
+					     file->f_flags & O_NONBLOCK);
+			if (unlikely(ret < 0)) {
+				kfree(data);
+				return ret;
+			}
+
+			if (ffs->state != FFS_ACTIVE) {
+				ret = -EBADFD;
+				goto done_mutex;
+			}
+
+			spin_lock_irq(&ffs->ev.waitq.lock);
+			if (ffs_setup_state_clear_cancelled(ffs) ==
+			    FFS_SETUP_CANCELLED) {
+				ret = -EIDRM;
+				spin_unlock_irq(&ffs->ev.waitq.lock);
+				goto done_mutex;
+			}
 		}
 
 		return __ffs_ep0_read_events(ffs, buf,
