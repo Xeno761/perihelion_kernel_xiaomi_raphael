@@ -3325,7 +3325,7 @@ static inline bool sanity_check_area_boundary(struct f2fs_sb_info *sbi,
 		return true;
 	}
 
-	if (cp_blkaddr + (segment_count_ckpt << log_blocks_per_seg) !=
+	if (cp_blkaddr + ((u64)segment_count_ckpt << log_blocks_per_seg) !=
 							sit_blkaddr) {
 		f2fs_info(sbi, "Wrong CP boundary, start(%u) end(%u) blocks(%u)",
 			  cp_blkaddr, sit_blkaddr,
@@ -3333,7 +3333,7 @@ static inline bool sanity_check_area_boundary(struct f2fs_sb_info *sbi,
 		return true;
 	}
 
-	if (sit_blkaddr + (segment_count_sit << log_blocks_per_seg) !=
+	if (sit_blkaddr + ((u64)segment_count_sit << log_blocks_per_seg) !=
 							nat_blkaddr) {
 		f2fs_info(sbi, "Wrong SIT boundary, start(%u) end(%u) blocks(%u)",
 			  sit_blkaddr, nat_blkaddr,
@@ -3341,7 +3341,7 @@ static inline bool sanity_check_area_boundary(struct f2fs_sb_info *sbi,
 		return true;
 	}
 
-	if (nat_blkaddr + (segment_count_nat << log_blocks_per_seg) !=
+	if (nat_blkaddr + ((u64)segment_count_nat << log_blocks_per_seg) !=
 							ssa_blkaddr) {
 		f2fs_info(sbi, "Wrong NAT boundary, start(%u) end(%u) blocks(%u)",
 			  nat_blkaddr, ssa_blkaddr,
@@ -3349,7 +3349,7 @@ static inline bool sanity_check_area_boundary(struct f2fs_sb_info *sbi,
 		return true;
 	}
 
-	if (ssa_blkaddr + (segment_count_ssa << log_blocks_per_seg) !=
+	if (ssa_blkaddr + ((u64)segment_count_ssa << log_blocks_per_seg) !=
 							main_blkaddr) {
 		f2fs_info(sbi, "Wrong SSA boundary, start(%u) end(%u) blocks(%u)",
 			  ssa_blkaddr, main_blkaddr,
