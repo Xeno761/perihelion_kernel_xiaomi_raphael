@@ -969,7 +969,7 @@ struct send_signal_irq_work {
 
 static DEFINE_PER_CPU(struct send_signal_irq_work, send_signal_work);
 
-static void do_bpf_send_signal(struct irq_work *entry)
+static void __maybe_unused do_bpf_send_signal(struct irq_work *entry)
 {
 	struct send_signal_irq_work *work;
 
