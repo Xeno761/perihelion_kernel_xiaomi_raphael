@@ -313,17 +313,19 @@ static int goodix_debugfs_init(void)
 	goodix_dbg.buf.data = kzalloc(goodix_dbg.buf.size, GFP_KERNEL);
 	if (goodix_dbg.buf.data == NULL) {
 		pr_err("Debugfs init failed\n");
-		goto exit;
+		goodix_dbg.buf.size = 0;
+		return -ENOMEM;
 	}
 	r_b = debugfs_create_blob("goodix_ts", 0644, NULL, &goodix_dbg.buf);
-	if (!r_b) {
+	if (IS_ERR_OR_NULL(r_b)) {
 		pr_err("Debugfs create failed\n");
-		return -ENOENT;
+		kfree(goodix_dbg.buf.data);
+		goodix_dbg.buf.data = NULL;
+		goodix_dbg.buf.size = 0;
+		return r_b ? PTR_ERR(r_b) : -ENOENT;
 	}
 	goodix_dbg.dentry = r_b;
 
-exit:
-	kfree(goodix_dbg.buf.data);
 	return 0;
 }
 
@@ -331,6 +333,10 @@ static void goodix_debugfs_exit(void)
 {
 	debugfs_remove(goodix_dbg.dentry);
 	goodix_dbg.dentry = NULL;
+	kfree(goodix_dbg.buf.data);
+	goodix_dbg.buf.data = NULL;
+	goodix_dbg.buf.size = 0;
+	goodix_dbg.pos = 0;
 	pr_info("Debugfs module exit\n");
 }
 
