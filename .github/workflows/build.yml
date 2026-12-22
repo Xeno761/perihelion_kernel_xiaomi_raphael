@@ -20,6 +20,7 @@ env:
   ARCH: arm64
   SUBARCH: arm64
   TOOLCHAIN_NAME: clang-21
+  KERNEL_RELEASE_TAG: Perihelion-v3.2-elts
   CCACHE_DIR: /home/runner/.ccache
   KBUILD_BUILD_USER: perihelion
   KBUILD_BUILD_HOST: ci
@@ -54,16 +55,27 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ca-certificates ccache curl flex \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi gnupg \
-            libelf-dev libncurses-dev libssl-dev python3 zstd
+            libelf-dev libncurses-dev libssl-dev python3 zip zstd
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm-archive-keyring.gpg
           echo "deb [signed-by=/usr/share/keyrings/llvm-archive-keyring.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang-21 lld-21 llvm-21
 
-      - name: Compute config hash
+      - name: Compute config hash and variant metadata
         id: cache_keys
         run: |
+          set -euo pipefail
           echo "config_hash=$(sha256sum arch/arm64/configs/${{ matrix.defconfig }} | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          if [ "${{ matrix.branch }}" = "perihelion-legacy" ]; then
+            echo "part_type=legacy" >> "$GITHUB_OUTPUT"
+          else
+            echo "part_type=dynamic" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${{ matrix.defconfig }}" = "raphael_noroot_defconfig" ]; then
+            echo "root_type=noroot" >> "$GITHUB_OUTPUT"
+          else
+            echo "root_type=root" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Activate Clang 21 toolchain
         run: |
@@ -110,6 +122,91 @@ jobs:
           sha256sum "$OUT/arch/arm64/boot/Image.gz-dtb" "$OUT/arch/arm64/boot/dtbo.img" | tee -a out/logs/build-info.txt
           ccache -s | tee -a out/logs/build-info.txt
 
+      - name: Package flashable AnyKernel3 ZIP
+        id: package
+        run: |
+          set -euo pipefail
+          OUT="out/${{ matrix.branch }}-${{ matrix.defconfig }}"
+          AK3="$RUNNER_TEMP/AnyKernel3"
+          rm -rf "$AK3"
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$AK3"
+          rm -rf "$AK3/.git" "$AK3/.github" "$AK3/README.md"
+
+          SHORT_SHA="$(git rev-parse --short=12 HEAD)"
+          STAMP="$(date -u +%Y%m%d_%H%M%S)"
+          RELEASE_NAME="${KERNEL_RELEASE_TAG}-${{ steps.cache_keys.outputs.part_type }}-${{ steps.cache_keys.outputs.root_type }}"
+          ZIP_NAME="${RELEASE_NAME}-raphael-${SHORT_SHA}-${STAMP}.zip"
+
+          cat > "$AK3/anykernel.sh" <<'EOF'
+          ### AnyKernel3 Ramdisk Mod Script
+          ## osm0sis @ xda-developers (configured for Xiaomi Redmi K20 Pro / Mi 9T Pro - raphael)
+
+          ### AnyKernel setup
+          # global properties
+          properties() { '
+          kernel.string=Perihelion Kernel for Redmi K20 Pro / Mi 9T Pro
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=raphael
+          device.name2=raphaelin
+          device.name3=
+          device.name4=
+          device.name5=
+          supported.versions=
+          supported.patchlevels=
+          supported.vendorpatchlevels=
+          '; } # end properties
+
+          ### AnyKernel install
+          ## boot files attributes
+          boot_attributes() {
+          set_perm_recursive 0 0 755 644 $RAMDISK/*;
+          set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
+          } # end attributes
+
+          # boot shell variables
+          BLOCK=/dev/block/bootdevice/by-name/boot;
+          IS_SLOT_DEVICE=0;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+
+          # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
+          . tools/ak3-core.sh;
+
+          # boot install
+          ui_print "- Patching and flashing boot...";
+          split_boot;
+          flash_boot;
+          ui_print " " "- Flashing dtbo...";
+          flash_generic dtbo;
+          ## end boot install
+          EOF
+          chmod 755 "$AK3/anykernel.sh"
+
+          cat > "$AK3/banner" <<'EOF'
+           ___ ___ ___ ___ _  _ ___ _    ___ ___  _  _
+          | _ \ __| _ \_ _| || | __| |  |_ _/ _ \| \| |
+          |  _/ _||   /| || __ | _|| |__ | | (_) | .` |
+          |_| |___|_|_\___|_||_|___|____|___\___/|_|\_|
+
+                     :: PERIHELION KERNEL ::
+                   SM8150 | raphael / raphaelin
+                           by XenoOP
+          EOF
+
+          printf 'Release : %s\nCommit  : %s\n' "$RELEASE_NAME" "$SHORT_SHA" > "$AK3/version"
+
+          cp "$OUT/arch/arm64/boot/Image.gz-dtb" "$AK3/Image.gz-dtb"
+          cp "$OUT/arch/arm64/boot/dtbo.img" "$AK3/dtbo.img"
+
+          mkdir -p out/zips
+          (cd "$AK3" && zip -r9 "$GITHUB_WORKSPACE/out/zips/$ZIP_NAME" . -x "*.git*")
+          sha256sum "out/zips/$ZIP_NAME" | tee -a out/logs/build-info.txt
+          echo "zip_name=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+
       - name: Save ccache
         if: always()
         uses: actions/cache/save@v4
@@ -117,13 +214,12 @@ jobs:
           path: ${{ env.CCACHE_DIR }}
           key: ccache-${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ matrix.branch }}-${{ matrix.defconfig }}-${{ steps.cache_keys.outputs.config_hash }}-${{ github.run_number }}
 
-      - name: Upload build artifacts
+      - name: Upload flashable AnyKernel3 ZIP
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.branch }}-${{ matrix.defconfig }}
           path: |
-            out/${{ matrix.branch }}-${{ matrix.defconfig }}/arch/arm64/boot/Image.gz-dtb
-            out/${{ matrix.branch }}-${{ matrix.defconfig }}/arch/arm64/boot/dtbo.img
+            out/zips/*.zip
             out/logs/*
           retention-days: 14
