@@ -8767,14 +8767,30 @@ void smblib_eval_bypass_charging(struct smb_charger *chg)
 		}
 	}
 
-	changed = (want_bypass != chg->bypass_charge_active);
-	chg->bypass_charge_active = want_bypass;
+	rc = vote(chg->chg_disable_votable, BYPASS_VOTER, want_bypass, 0);
+	if (rc < 0) {
+		smblib_err(chg, "perihelion_bypass: failed to vote CHG_DISABLE=%d rc=%d\n",
+			want_bypass, rc);
+		mutex_unlock(&chg->bypass_lock);
+		return;
+	}
 
-	vote(chg->chg_disable_votable, BYPASS_VOTER, want_bypass, 0);
 	if (!chg->cp_disable_votable)
 		chg->cp_disable_votable = find_votable("CP_DISABLE");
-	if (chg->cp_disable_votable)
-		vote(chg->cp_disable_votable, BYPASS_VOTER, want_bypass, 0);
+	if (chg->cp_disable_votable) {
+		rc = vote(chg->cp_disable_votable, BYPASS_VOTER, want_bypass, 0);
+		if (rc < 0) {
+			smblib_err(chg, "perihelion_bypass: failed to vote CP_DISABLE=%d rc=%d\n",
+				want_bypass, rc);
+			vote(chg->chg_disable_votable, BYPASS_VOTER,
+				chg->bypass_charge_active, 0);
+			mutex_unlock(&chg->bypass_lock);
+			return;
+		}
+	}
+
+	changed = (want_bypass != chg->bypass_charge_active);
+	chg->bypass_charge_active = want_bypass;
 
 	mutex_unlock(&chg->bypass_lock);
 
