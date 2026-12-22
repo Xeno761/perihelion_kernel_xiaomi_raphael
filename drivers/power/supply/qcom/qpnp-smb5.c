@@ -2682,8 +2682,13 @@ static ssize_t bypass_charging_show(struct device *dev,
 {
 	struct power_supply *psy = dev_get_drvdata(dev);
 	struct smb_charger *chg = power_supply_get_drvdata(psy);
+	bool manual;
 
-	return scnprintf(buf, PAGE_SIZE, "%d\n", chg->bypass_charge_manual ? 1 : 0);
+	mutex_lock(&chg->bypass_lock);
+	manual = chg->bypass_charge_manual;
+	mutex_unlock(&chg->bypass_lock);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", manual ? 1 : 0);
 }
 
 static ssize_t bypass_charging_store(struct device *dev,
@@ -2697,7 +2702,10 @@ static ssize_t bypass_charging_store(struct device *dev,
 	if (kstrtoint(buf, 10, &val))
 		return -EINVAL;
 
+	mutex_lock(&chg->bypass_lock);
 	chg->bypass_charge_manual = !!val;
+	mutex_unlock(&chg->bypass_lock);
+
 	smblib_eval_bypass_charging(chg);
 	return count;
 }
@@ -2708,8 +2716,13 @@ static ssize_t bypass_limit_show(struct device *dev,
 {
 	struct power_supply *psy = dev_get_drvdata(dev);
 	struct smb_charger *chg = power_supply_get_drvdata(psy);
+	int limit;
 
-	return scnprintf(buf, PAGE_SIZE, "%d\n", chg->bypass_charge_limit);
+	mutex_lock(&chg->bypass_lock);
+	limit = chg->bypass_charge_limit;
+	mutex_unlock(&chg->bypass_lock);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", limit);
 }
 
 static ssize_t bypass_limit_store(struct device *dev,
@@ -2726,7 +2739,10 @@ static ssize_t bypass_limit_store(struct device *dev,
 	if (val != 0 && (val < 20 || val > 100))
 		return -EINVAL;
 
+	mutex_lock(&chg->bypass_lock);
 	chg->bypass_charge_limit = val;
+	mutex_unlock(&chg->bypass_lock);
+
 	smblib_eval_bypass_charging(chg);
 	return count;
 }
@@ -2737,8 +2753,13 @@ static ssize_t bypass_hysteresis_show(struct device *dev,
 {
 	struct power_supply *psy = dev_get_drvdata(dev);
 	struct smb_charger *chg = power_supply_get_drvdata(psy);
+	int hyst;
 
-	return scnprintf(buf, PAGE_SIZE, "%d\n", chg->bypass_charge_hysteresis);
+	mutex_lock(&chg->bypass_lock);
+	hyst = chg->bypass_charge_hysteresis;
+	mutex_unlock(&chg->bypass_lock);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", hyst);
 }
 
 static ssize_t bypass_hysteresis_store(struct device *dev,
@@ -2752,7 +2773,10 @@ static ssize_t bypass_hysteresis_store(struct device *dev,
 	if (kstrtoint(buf, 10, &val) || val < 1 || val > 10)
 		return -EINVAL;
 
+	mutex_lock(&chg->bypass_lock);
 	chg->bypass_charge_hysteresis = val;
+	mutex_unlock(&chg->bypass_lock);
+
 	smblib_eval_bypass_charging(chg);
 	return count;
 }
@@ -2763,9 +2787,13 @@ static ssize_t bypass_active_show(struct device *dev,
 {
 	struct power_supply *psy = dev_get_drvdata(dev);
 	struct smb_charger *chg = power_supply_get_drvdata(psy);
+	bool active;
 
-	smblib_eval_bypass_charging(chg);
-	return scnprintf(buf, PAGE_SIZE, "%d\n", chg->bypass_charge_active ? 1 : 0);
+	mutex_lock(&chg->bypass_lock);
+	active = chg->bypass_charge_active;
+	mutex_unlock(&chg->bypass_lock);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", active ? 1 : 0);
 }
 static DEVICE_ATTR_RO(bypass_active);
 
