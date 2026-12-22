@@ -3,15 +3,15 @@ name: Build Perihelion Kernel
 on:
   workflow_dispatch:
     inputs:
-      defconfig:
-        description: Defconfig to build
+      variant:
+        description: Variant matrix to build
         required: false
         default: all
         type: choice
         options:
           - all
-          - raphael_defconfig
-          - raphael_noroot_defconfig
+          - perihelion-main
+          - perihelion-legacy
 
 permissions:
   contents: read
@@ -29,17 +29,26 @@ env:
 
 jobs:
   build:
-    name: Build (${{ matrix.defconfig }})
+    name: ${{ matrix.branch }} / ${{ matrix.defconfig }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        defconfig: ${{ inputs.defconfig == 'all' && fromJSON('["raphael_defconfig","raphael_noroot_defconfig"]') || fromJSON(format('["{0}"]', inputs.defconfig)) }}
+        branch:
+          - perihelion-main
+          - perihelion-legacy
+        defconfig:
+          - raphael_defconfig
+          - raphael_noroot_defconfig
+        exclude:
+          - branch: ${{ inputs.variant == 'perihelion-legacy' && 'perihelion-main' || inputs.variant == 'perihelion-main' && 'perihelion-legacy' || '' }}
 
     steps:
-      - name: Checkout source
+      - name: Checkout ${{ matrix.branch }}
         uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
 
       - name: Install build dependencies
         run: |
@@ -86,7 +95,9 @@ jobs:
           fi
           echo "$TOOLCHAIN_DIR/bin" >> "$GITHUB_PATH"
           mkdir -p out/logs
-          printf '%s\n' "$version" | tee out/logs/build-info.txt
+          printf 'branch=%s\ndefconfig=%s\ncommit=%s\ncompiler=%s\n' \
+            "${{ matrix.branch }}" "${{ matrix.defconfig }}" "$(git rev-parse HEAD)" "$version" \
+            | tee out/logs/build-info.txt
 
       - name: Save pinned Neutron Clang toolchain to cache
         if: success() && steps.toolchain_cache.outputs.cache-hit != 'true'
@@ -100,17 +111,17 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ matrix.defconfig }}-${{ steps.cache_keys.outputs.config_hash }}-${{ github.run_number }}
+          key: ccache-${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ matrix.branch }}-${{ matrix.defconfig }}-${{ steps.cache_keys.outputs.config_hash }}-${{ github.run_number }}
           restore-keys: |
-            ccache-${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ matrix.defconfig }}-${{ steps.cache_keys.outputs.config_hash }}-
-            ccache-${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ matrix.defconfig }}-
+            ccache-${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ matrix.branch }}-${{ matrix.defconfig }}-${{ steps.cache_keys.outputs.config_hash }}-
+            ccache-${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ matrix.branch }}-${{ matrix.defconfig }}-
 
       - name: Configure and build kernel
         run: |
           set -euo pipefail
           ccache -M 5G
           ccache -z
-          OUT="out/${{ matrix.defconfig }}"
+          OUT="out/${{ matrix.branch }}-${{ matrix.defconfig }}"
           mkdir -p "$OUT"
           make O="$OUT" ARCH=arm64 "${{ matrix.defconfig }}"
           sha256sum "$OUT/.config" | tee -a out/logs/build-info.txt
@@ -118,7 +129,8 @@ jobs:
             CC="ccache clang" LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            Image.gz-dtb dtbo.img 2>&1 | tee "out/logs/${{ matrix.defconfig }}.log"
+            Image.gz-dtb dtbo.img 2>&1 | tee "out/logs/${{ matrix.branch }}-${{ matrix.defconfig }}.log"
+          sha256sum "$OUT/arch/arm64/boot/Image.gz-dtb" "$OUT/arch/arm64/boot/dtbo.img" | tee -a out/logs/build-info.txt
           ccache -s | tee -a out/logs/build-info.txt
 
       - name: Save ccache
@@ -126,15 +138,15 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ matrix.defconfig }}-${{ steps.cache_keys.outputs.config_hash }}-${{ github.run_number }}
+          key: ccache-${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ matrix.branch }}-${{ matrix.defconfig }}-${{ steps.cache_keys.outputs.config_hash }}-${{ github.run_number }}
 
       - name: Upload build artifacts
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: perihelion-${{ github.ref_name }}-${{ matrix.defconfig }}
+          name: ${{ matrix.branch }}-${{ matrix.defconfig }}
           path: |
-            out/${{ matrix.defconfig }}/arch/arm64/boot/Image.gz-dtb
-            out/${{ matrix.defconfig }}/arch/arm64/boot/dtbo.img
+            out/${{ matrix.branch }}-${{ matrix.defconfig }}/arch/arm64/boot/Image.gz-dtb
+            out/${{ matrix.branch }}-${{ matrix.defconfig }}/arch/arm64/boot/dtbo.img
             out/logs/*
           retention-days: 14
