@@ -107,6 +107,9 @@ KBUILD_CFLAGS	+= $(call cc-option,-mtune=cortex-a76)
 
 ifeq ($(CONFIG_SHADOW_CALL_STACK), y)
 KBUILD_CFLAGS	+= -ffixed-x18
+ifeq ($(ld-name),lld)
+LDFLAGS		+= -mllvm -mattr=+reserve-x18
+endif
 endif
 
 ifeq ($(cc-name),clang)
