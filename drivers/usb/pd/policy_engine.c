@@ -748,6 +748,7 @@ static int pd_send_msg(struct usbpd *pd, u8 msg_type, const u32 *data,
 	unsigned long flags;
 	int ret;
 	u16 hdr;
+	u8 prev_msgid;
 
 	if (pd->hard_reset_recvd)
 		return -EBUSY;
@@ -759,12 +760,14 @@ static int pd_send_msg(struct usbpd *pd, u8 msg_type, const u32 *data,
 		/* sending SOP'/SOP'' to a cable, PR/DR fields should be 0 */
 		hdr = PD_MSG_HDR(msg_type, 0, 0, pd->tx_msgid[sop], num_data,
 				pd->spec_rev);
-	pd->tx_msgid[sop] = (pd->tx_msgid[sop] + 1) & PD_MAX_MSG_ID;
+	prev_msgid = pd->tx_msgid[sop];
+	pd->tx_msgid[sop] = (prev_msgid + 1) & PD_MAX_MSG_ID;
 	usbpd_info(&pd->dev, "pd->tx_msgid[sop]:%d,hdr:%x\n", pd->tx_msgid[sop], hdr);
 	/* bail out and try again later if a message just arrived */
 	spin_lock_irqsave(&pd->rx_lock, flags);
 	if (!list_empty(&pd->rx_q)) {
 		spin_unlock_irqrestore(&pd->rx_lock, flags);
+		pd->tx_msgid[sop] = prev_msgid;
 		usbpd_dbg(&pd->dev, "Abort send due to pending RX\n");
 		return -EBUSY;
 	}
@@ -772,6 +775,8 @@ static int pd_send_msg(struct usbpd *pd, u8 msg_type, const u32 *data,
 
 	ret = pd_phy_write(hdr, (u8 *)data, num_data * sizeof(u32), sop);
 	if (ret) {
+		if (ret == -EBUSY)
+			pd->tx_msgid[sop] = prev_msgid;
 		if (pd->pd_connected)
 			usbpd_err(&pd->dev, "Error sending %s: %d\n",
 					msg_to_string(msg_type, num_data,
@@ -1894,6 +1899,12 @@ static void usbpd_set_state(struct usbpd *pd, enum usbpd_state next_state)
 
 		ret = pd_send_msg(pd, MSG_REQUEST, &pd->rdo, 1, SOP_MSG);
 		if (ret) {
+			if (ret == -EBUSY && pd->in_explicit_contract) {
+				usbpd_dbg(&pd->dev,
+					"Request busy in explicit contract; returning to SNK_READY\n");
+				usbpd_set_state(pd, PE_SNK_READY);
+				break;
+			}
 			usbpd_set_state(pd, PE_SEND_SOFT_RESET);
 			break;
 		}
