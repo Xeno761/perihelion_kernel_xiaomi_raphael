@@ -187,6 +187,8 @@ struct rmap_item {
 	struct mm_struct *mm;
 	unsigned long address;		/* + low bits used for flags below */
 	unsigned int oldchecksum;	/* when unstable */
+	unsigned char skip_count;	/* smart_scan backoff */
+	unsigned char skip_limit;
 	union {
 		struct rb_node node;	/* when node of unstable tree */
 		struct {		/* when listed from stable tree */
@@ -261,6 +263,8 @@ static unsigned int zero_checksum __read_mostly;
 
 /* Whether to merge empty (zeroed) pages with actual zero pages */
 static bool ksm_use_zero_pages __read_mostly;
+static bool ksm_smart_scan __read_mostly = true;
+#define KSM_SMART_SCAN_MAX_SKIP 8
 
 #ifdef CONFIG_NUMA
 /* Zeroed when merging across nodes is not allowed */
@@ -2030,6 +2034,14 @@ static void cmp_and_merge_page(struct page *page, struct rmap_item *rmap_item)
 			max_page_sharing_bypass = true;
 	}
 
+	/* smart_scan: skip pages that repeatedly failed to merge */
+	if (READ_ONCE(ksm_smart_scan) && !(rmap_item->address & STABLE_FLAG)) {
+		if (rmap_item->skip_count > 0) {
+			rmap_item->skip_count--;
+			return;
+		}
+	}
+
 	/* We first start with searching the page inside the stable tree */
 	kpage = stable_tree_search(page);
 	if (kpage == page && rmap_item->head == stable_node) {
@@ -2096,6 +2108,14 @@ static void cmp_and_merge_page(struct page *page, struct rmap_item *rmap_item)
 	}
 	tree_rmap_item =
 		unstable_tree_search_insert(rmap_item, page, &tree_page);
+	if (!tree_rmap_item && READ_ONCE(ksm_smart_scan)) {
+		if (rmap_item->skip_limit < KSM_SMART_SCAN_MAX_SKIP)
+			rmap_item->skip_limit++;
+		rmap_item->skip_count = rmap_item->skip_limit;
+	} else if (tree_rmap_item) {
+		rmap_item->skip_limit = 0;
+		rmap_item->skip_count = 0;
+	}
 	if (tree_rmap_item) {
 		bool split;
 
@@ -2956,6 +2976,26 @@ static ssize_t use_zero_pages_store(struct kobject *kobj,
 }
 KSM_ATTR(use_zero_pages);
 
+static ssize_t smart_scan_show(struct kobject *kobj,
+			       struct kobj_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%u\n", READ_ONCE(ksm_smart_scan));
+}
+
+static ssize_t smart_scan_store(struct kobject *kobj,
+				struct kobj_attribute *attr,
+				const char *buf, size_t count)
+{
+	bool value;
+	int err = kstrtobool(buf, &value);
+
+	if (err)
+		return err;
+	WRITE_ONCE(ksm_smart_scan, value);
+	return count;
+}
+KSM_ATTR(smart_scan);
+
 static ssize_t max_page_sharing_show(struct kobject *kobj,
 				     struct kobj_attribute *attr, char *buf)
 {
@@ -3099,6 +3139,7 @@ static struct attribute *ksm_attrs[] = {
 	&stable_node_dups_attr.attr,
 	&stable_node_chains_prune_millisecs_attr.attr,
 	&use_zero_pages_attr.attr,
+	&smart_scan_attr.attr,
 	NULL,
 };
 

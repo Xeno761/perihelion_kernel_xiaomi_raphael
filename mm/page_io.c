@@ -204,15 +204,18 @@ static bool swap_sched_async_compress(struct page *page)
 	if (!current_is_kswapd())
 		return false;
 
-	if (!PageAnon(page))
+	if (!PageAnon(page) || !PageSwapCache(page))
 		return false;
 
 	sis = page_swap_info(page);
 	if (data_race(sis->flags & SWP_SYNCHRONOUS_IO)) {
-		if (kfifo_avail(&pgdat->kcompress_fifo) >= sizeof(page) &&
-			kfifo_in(&pgdat->kcompress_fifo, &page, sizeof(page))) {
-			wake_up_interruptible(&pgdat->kcompressd_wait);
-			return true;
+		if (kfifo_avail(&pgdat->kcompress_fifo) >= sizeof(page)) {
+			get_page(page);
+			if (kfifo_in(&pgdat->kcompress_fifo, &page, sizeof(page))) {
+				wake_up_interruptible(&pgdat->kcompressd_wait);
+				return true;
+			}
+			put_page(page);
 		}
 	}
 
@@ -265,11 +268,13 @@ int kcompressd(void *p)
 
 	while (!kthread_should_stop()) {
 		wait_event_interruptible(pgdat->kcompressd_wait,
-				!kfifo_is_empty(&pgdat->kcompress_fifo));
+				!kfifo_is_empty(&pgdat->kcompress_fifo) ||
+				kthread_should_stop());
 
 		while (!kfifo_is_empty(&pgdat->kcompress_fifo)) {
 			if (kfifo_out(&pgdat->kcompress_fifo, &page, sizeof(page))) {
 				__swap_writepage(page, &wbc, end_swap_bio_write);
+				put_page(page);
 			}
 		}
 	}
