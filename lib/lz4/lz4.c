@@ -259,6 +259,9 @@ static int LZ4_isAligned(const void *ptr, size_t alignment)
 *  Types
 **************************************/
 #include <linux/types.h>
+#if !defined(STATIC) && defined(CONFIG_ARM64)
+#include "lz4accel.h"
+#endif
 typedef uint8_t BYTE;
 typedef uint16_t U16;
 typedef uint32_t U32;
@@ -2982,10 +2985,54 @@ LZ4_FORCE_INLINE int LZ4_decompress_generic(
 
 /*===== Instantiate the API decoding functions. =====*/
 
+#if !defined(STATIC) && defined(__ARCH_HAS_LZ4_ACCELERATOR)
+static int LZ4_decompress_safe_withSmallPrefix(const char *source, char *dest,
+					       int compressedSize,
+					       int maxOutputSize,
+					       size_t prefixSize);
+int LZ4_decompress_safe_withPrefix64k(const char *source, char *dest,
+				      int compressedSize, int maxOutputSize);
+#endif
+
 LZ4_FORCE_O2
 int LZ4_decompress_safe(const char *source, char *dest, int compressedSize,
 			int maxDecompressedSize)
 {
+#if !defined(STATIC) && defined(__ARCH_HAS_LZ4_ACCELERATOR)
+	if (lz4_decompress_accel_enable() &&
+	    compressedSize > LZ4_FAST_MARGIN &&
+	    maxDecompressedSize > LZ4_FAST_MARGIN) {
+		uint8_t *dst_ptr = (uint8_t *)dest;
+		const uint8_t *src_ptr = (const uint8_t *)source;
+		uint8_t *dst_end = dst_ptr + maxDecompressedSize;
+		const uint8_t *src_end = src_ptr + compressedSize;
+		ssize_t ret;
+
+		ret = lz4_decompress_asm(&dst_ptr, (uint8_t *)dest,
+					 dst_end - LZ4_FAST_MARGIN,
+					 &src_ptr, src_end - LZ4_FAST_MARGIN,
+					 false);
+		if (ret == 0 && dst_ptr > (uint8_t *)dest &&
+		    dst_ptr <= dst_end && src_ptr <= src_end) {
+			size_t prefix = (size_t)(dst_ptr - (uint8_t *)dest);
+			int tail;
+
+			if (prefix >= 64 * 1024 - 1)
+				tail = LZ4_decompress_safe_withPrefix64k(
+					(const char *)src_ptr, (char *)dst_ptr,
+					(int)(src_end - src_ptr),
+					(int)(dst_end - dst_ptr));
+			else
+				tail = LZ4_decompress_safe_withSmallPrefix(
+					(const char *)src_ptr, (char *)dst_ptr,
+					(int)(src_end - src_ptr),
+					(int)(dst_end - dst_ptr),
+					prefix);
+			if (tail >= 0)
+				return (int)prefix + tail;
+		}
+	}
+#endif
 	return LZ4_decompress_generic(source, dest, compressedSize,
 				      maxDecompressedSize, decode_full_block,
 				      noDict, (BYTE *)dest, NULL, 0);
