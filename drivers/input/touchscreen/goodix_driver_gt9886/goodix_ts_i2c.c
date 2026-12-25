@@ -1403,7 +1403,8 @@ static int goodix_hw_init(struct goodix_ts_device *ts_dev)
 {
 	int r;
 
-	BUG_ON(!ts_dev);
+	if (!ts_dev)
+		return -EINVAL;
 	ts_info("goodix_hw_init");
 	/* goodix_hw_init may be called many times */
 	if (!ts_dev->normal_cfg) {

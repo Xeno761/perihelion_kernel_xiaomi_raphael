@@ -816,12 +816,25 @@ int f2fs_get_dnode_of_data(struct dnode_of_data *dn, pgoff_t index, int mode)
 			f2fs_alloc_nid_done(sbi, nids[i]);
 			done = true;
 		} else if (mode == LOOKUP_NODE_RA && i == level && level > 1) {
+			if (nids[i] == dn->inode->i_ino) {
+				f2fs_msg(sbi->sb, KERN_WARNING,
+					"%s: inode (%lu) has corrupted nid (%u)",
+					__func__, dn->inode->i_ino, nids[i]);
+				err = -EFSCORRUPTED;
+				goto release_pages;
+			}
 			npage[i] = f2fs_get_node_page_ra(parent, offset[i - 1]);
 			if (IS_ERR(npage[i])) {
 				err = PTR_ERR(npage[i]);
 				goto release_pages;
 			}
 			done = true;
+		} else if (!done && nids[i] == dn->inode->i_ino) {
+			f2fs_msg(sbi->sb, KERN_WARNING,
+				"%s: inode (%lu) has corrupted nid (%u)",
+				__func__, dn->inode->i_ino, nids[i]);
+			err = -EFSCORRUPTED;
+			goto release_pages;
 		}
 		if (i == 1) {
 			dn->inode_page_locked = false;
