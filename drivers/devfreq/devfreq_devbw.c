@@ -25,6 +25,7 @@
 #include <linux/mutex.h>
 #include <linux/interrupt.h>
 #include <linux/devfreq.h>
+#include <linux/devfreq_boost.h>
 #include <linux/slab.h>
 #include <linux/of.h>
 #include <linux/of_fdt.h>
@@ -232,6 +233,10 @@ int devfreq_add_devbw(struct device *dev)
 		gov_name = "performance";
 
 	d->df = devfreq_add_device(dev, p, gov_name, NULL);
+	if (!IS_ERR(d->df) && of_find_property(dev->of_node, "qcom,cpubw-dev", NULL))
+		devfreq_register_boost_device(DEVFREQ_MSM_CPUBW, d->df);
+	else if (!IS_ERR(d->df) && strstr(dev_name(dev), "cpubw"))
+		devfreq_register_boost_device(DEVFREQ_MSM_CPUBW, d->df);
 	if (IS_ERR(d->df)) {
 		msm_bus_scale_unregister_client(d->bus_client);
 		return PTR_ERR(d->df);
