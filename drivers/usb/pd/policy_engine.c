@@ -2862,6 +2862,7 @@ static void usbpd_sm(struct work_struct *w)
 		pd->selected_pdo = pd->requested_pdo = 0;
 		pd->retry_9v_count = 0;
 		pd->has_pps_apdo = false;
+		complete(&pd->is_ready);
 		cancel_delayed_work_sync(&pd->request_9v_after_verify_work);
 		pd->peer_usb_comm = pd->peer_pr_swap = pd->peer_dr_swap = false;
 		memset(&pd->received_pdos, 0, sizeof(pd->received_pdos));
@@ -2953,6 +2954,7 @@ static void usbpd_sm(struct work_struct *w)
 		pd->selected_pdo = pd->requested_pdo = 0;
 		pd->retry_9v_count = 0;
 		pd->has_pps_apdo = false;
+		complete(&pd->is_ready);
 		cancel_delayed_work_sync(&pd->request_9v_after_verify_work);
 		pd->rdo = 0;
 		rx_msg_cleanup(pd);
