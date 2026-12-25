@@ -3328,7 +3328,7 @@ static void usbpd_sm(struct work_struct *w)
 				ret = power_supply_get_property(pd->usb_psy,
 					POWER_SUPPLY_PROP_PD_CURRENT_MAX, &val);
 				if (!ret &&
-					pd->requested_current < val.intval) {
+					(pd->requested_current * 1000) < val.intval) {
 					val.intval =
 						pd->requested_current * 1000;
 					power_supply_set_property(pd->usb_psy,
