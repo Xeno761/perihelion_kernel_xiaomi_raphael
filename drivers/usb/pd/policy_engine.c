@@ -877,9 +877,12 @@ static int pd_select_pdo(struct usbpd *pd, int pdo_pos, int uv, int ua)
 		 * voltage is 9V, as we should limit charger to 18W for more safety
 		 * both for charger and our device(such as charge ic inductor)
 		 */
-		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT
-				&& curr >= MAX_FIXED_PDO_MA)
-			curr = MAX_FIXED_PDO_MA;
+		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT) {
+			if (curr > MAX_FIXED_PDO_MA)
+				curr = MAX_FIXED_PDO_MA;
+			if (max_current > MAX_FIXED_PDO_MA)
+				max_current = MAX_FIXED_PDO_MA;
+		}
 
 		pd->rdo = PD_RDO_FIXED(pdo_pos, 0, mismatch, 1, 1, curr / 10,
 				max_current / 10);
@@ -971,9 +974,12 @@ static int pd_select_pdo_for_bq(struct usbpd *pd, int pdo_pos, int uv, int ua)
 		 * voltage is 9V, as we should limit charger to 18W for more safety
 		 * both for charger and our device(such as charge ic inductor)
 		 */
-		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT
-				&& curr >= MAX_FIXED_PDO_MA)
-			curr = MAX_FIXED_PDO_MA;
+		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT) {
+			if (curr > MAX_FIXED_PDO_MA)
+				curr = MAX_FIXED_PDO_MA;
+			if (max_current > MAX_FIXED_PDO_MA)
+				max_current = MAX_FIXED_PDO_MA;
+		}
 
 		pd->rdo = PD_RDO_FIXED(pdo_pos, 0, mismatch, 1, 1, curr / 10,
 				max_current / 10);
