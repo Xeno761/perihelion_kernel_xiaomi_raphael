@@ -268,6 +268,9 @@ int update_devfreq(struct devfreq *devfreq)
 	if (err)
 		return err;
 
+	if (devfreq->max_boost && devfreq->max_freq)
+		freq = devfreq->max_freq;
+
 	/*
 	 * Adjust the frequency with user freq and QoS.
 	 *
