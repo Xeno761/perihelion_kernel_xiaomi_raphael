@@ -236,7 +236,7 @@ static int search_manager(const char *path, int depth, struct list_head *uid_dat
                 goto skip_iterate;
 
             bool is_manager = ksu_get_manager_apk_info(candidate_path, &info);
-            pr_info("Found new base.apk at path: %s, is_manager: %d\n", candidate_path, is_manager);
+            pr_debug("Found new base.apk at path: %s, is_manager: %d\n", candidate_path, is_manager);
 
             if (likely(!is_manager))
                 goto skip_iterate;
