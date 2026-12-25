@@ -1312,8 +1312,9 @@ static void goodix_ts_set_input_params(struct input_dev *input_dev,
 			     ts_bdata->panel_max_y, 0, 0);
 	/*input_set_abs_params(input_dev, ABS_MT_TOUCH_MAJOR,
 			0, ts_bdata->panel_max_w, 0, 0);*/
-	/*input_set_abs_params(input_dev, ABS_MT_PRESSURE,
-			0, ts_bdata->panel_max_p, 0, 0);*/
+	if (ts_bdata->panel_max_p)
+		input_set_abs_params(input_dev, ABS_MT_PRESSURE,
+				     0, ts_bdata->panel_max_p, 0, 0);
 	/*input_set_abs_params(input_dev, ABS_MT_TOUCH_MINOR,
 			0, ts_bdata->panel_max_w, 0, 0);*/
 	input_set_abs_params(input_dev, ABS_MT_WIDTH_MINOR, 0,
