@@ -37,5 +37,5 @@ Replace `raphael_defconfig` with `raphael_noroot_defconfig` for a root-free buil
 `.github/workflows/build.yml` runs on `workflow_dispatch` and builds all 4 variants in parallel on `ubuntu-24.04` with Clang 21 + `ccache`, packaging each into an AnyKernel3 ZIP with the Perihelion ASCII banner and dynamic `version` file:
 
 ```text
-Perihelion-v3.2-elts-<dynamic|legacy>-<root|noroot>-raphael-<short12sha>-<UTC_timestamp>.zip
+Perihelion-v3.3-elts-<dynamic|legacy>-<root|noroot>-raphael-<short12sha>-<UTC_timestamp>.zip
 ```
