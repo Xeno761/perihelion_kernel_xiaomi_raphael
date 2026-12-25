@@ -259,8 +259,12 @@ static int LZ4_isAligned(const void *ptr, size_t alignment)
 *  Types
 **************************************/
 #include <linux/types.h>
-#if !defined(STATIC) && defined(CONFIG_ARM64)
-#include "lz4accel.h"
+#if !defined(STATIC) && defined(CONFIG_ARM64) && defined(CONFIG_KERNEL_MODE_NEON)
+#define __ARCH_HAS_LZ4_ACCELERATOR
+#define LZ4_FAST_MARGIN 128
+extern int lz4_decompress_safe_accel(uint8_t **dst_ptr, uint8_t *dst_begin,
+				     uint8_t *dst_end, const uint8_t **src_ptr,
+				     const uint8_t *src_end, bool dip);
 #endif
 typedef uint8_t BYTE;
 typedef uint16_t U16;
@@ -2999,19 +3003,18 @@ int LZ4_decompress_safe(const char *source, char *dest, int compressedSize,
 			int maxDecompressedSize)
 {
 #if !defined(STATIC) && defined(__ARCH_HAS_LZ4_ACCELERATOR)
-	if (lz4_decompress_accel_enable() &&
-	    compressedSize > LZ4_FAST_MARGIN &&
+	if (compressedSize > LZ4_FAST_MARGIN &&
 	    maxDecompressedSize > LZ4_FAST_MARGIN) {
 		uint8_t *dst_ptr = (uint8_t *)dest;
 		const uint8_t *src_ptr = (const uint8_t *)source;
 		uint8_t *dst_end = dst_ptr + maxDecompressedSize;
 		const uint8_t *src_end = src_ptr + compressedSize;
-		ssize_t ret;
+		int ret;
 
-		ret = lz4_decompress_asm(&dst_ptr, (uint8_t *)dest,
-					 dst_end - LZ4_FAST_MARGIN,
-					 &src_ptr, src_end - LZ4_FAST_MARGIN,
-					 false);
+		ret = lz4_decompress_safe_accel(&dst_ptr, (uint8_t *)dest,
+						dst_end - LZ4_FAST_MARGIN,
+						&src_ptr, src_end - LZ4_FAST_MARGIN,
+						false);
 		if (ret == 0 && dst_ptr > (uint8_t *)dest &&
 		    dst_ptr <= dst_end && src_ptr <= src_end) {
 			size_t prefix = (size_t)(dst_ptr - (uint8_t *)dest);
