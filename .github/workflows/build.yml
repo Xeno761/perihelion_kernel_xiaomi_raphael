@@ -21,7 +21,7 @@ env:
   ARCH: arm64
   SUBARCH: arm64
   TOOLCHAIN_NAME: clang-21
-  KERNEL_RELEASE_TAG: Perihelion-v3.2-elts
+  KERNEL_RELEASE_TAG: Perihelion-v3.3-elts
   CCACHE_DIR: /home/runner/.ccache
   KBUILD_BUILD_USER: perihelion
   KBUILD_BUILD_HOST: ci

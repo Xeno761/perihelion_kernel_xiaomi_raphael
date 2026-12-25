@@ -25,7 +25,7 @@ It is designed for daily-driver reliability—smooth display and touch response,
 | Target Devices | Redmi K20 Pro / Mi 9T Pro / K20 Pro Premium Edition (`raphael` / `raphaelin`) |
 | SoC & Architecture | Qualcomm Snapdragon 855 / 855+ (`SM8150`, ARM64 `aarch64`) |
 | Supported Hardware | `6 GB / 8 GB / 12 GB` RAM; CN / Global / India SKUs; NFC & non-NFC |
-| Kernel Base | Linux `4.14.357` OpenELA ELTS (`-Perihelion-v3.2-elts`) |
+| Kernel Base | Linux `4.14.357` OpenELA ELTS (`-Perihelion-v3.3-elts`) |
 | Toolchain | LLVM / Clang 21 + `ld.lld` ThinLTO (`-mtune=cortex-a76`) |
 | Package Format | AnyKernel3 flashable `.zip` (`Image.gz-dtb` + `dtbo.img`; keeps ROM ramdisk intact) |
 
@@ -48,10 +48,10 @@ Download the matching `.zip` from the [**Latest Release**](https://github.com/Xe
 
 | Release Zip | Partition Layout | Root Included | Recommended For |
 | --- | --- | --- | --- |
-| `Perihelion-v3.2-elts-dynamic-root-*.zip` | Dynamic (`super`) | Yes | Android 17 dynamic ROMs with KernelSU |
-| `Perihelion-v3.2-elts-dynamic-noroot-*.zip` | Dynamic (`super`) | No | Android 17 dynamic ROMs without root |
-| `Perihelion-v3.2-elts-legacy-root-*.zip` | Legacy (`system` / `vendor` / `cust`) | Yes | Classic non-dynamic ROMs with KernelSU |
-| `Perihelion-v3.2-elts-legacy-noroot-*.zip` | Legacy (`system` / `vendor` / `cust`) | No | Classic non-dynamic ROMs without root |
+| `Perihelion-v3.3-elts-dynamic-root-*.zip` | Dynamic (`super`) | Yes | Android 17 dynamic ROMs with KernelSU |
+| `Perihelion-v3.3-elts-dynamic-noroot-*.zip` | Dynamic (`super`) | No | Android 17 dynamic ROMs without root |
+| `Perihelion-v3.3-elts-legacy-root-*.zip` | Legacy (`system` / `vendor` / `cust`) | Yes | Classic non-dynamic ROMs with KernelSU |
+| `Perihelion-v3.3-elts-legacy-noroot-*.zip` | Legacy (`system` / `vendor` / `cust`) | No | Classic non-dynamic ROMs without root |
 
 ---
 
@@ -63,7 +63,7 @@ Download the matching `.zip` from the [**Latest Release**](https://github.com/Xe
 ### Flashing Steps
 1. Reboot into your custom recovery (**TWRP** / **OrangeFox**).
 2. **(Recommended)** Create a backup of **Boot** and **DTBO**.
-3. Select **Install** and flash your chosen `Perihelion-v3.2-elts-*.zip` *(AnyKernel3 updates `boot` and `dtbo` cleanly while leaving your ROM's ramdisk untouched)*.
+3. Select **Install** and flash your chosen `Perihelion-v3.3-elts-*.zip` *(AnyKernel3 updates `boot` and `dtbo` cleanly while leaving your ROM's ramdisk untouched)*.
 4. **Reboot System** — no data wipe or Magisk re-flash is required unless switching root setups.
 
 ### Rollback
