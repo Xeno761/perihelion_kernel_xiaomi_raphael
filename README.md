@@ -19,12 +19,12 @@
 
 | Area | Summary |
 | :--- | :--- |
-| **Charging & USB PD** | Fixes Samsung PD+PPS connect/disconnect loop (`-EBUSY` Request TX restores `tx_msgid` and returns to `PE_SNK_READY`), scans all PDO slots, cancels 9V work on teardown, restores 2 A fixed-PDO safety cap, checks bypass vote results under `bypass_lock`, and defers bypass eval out of `usb_plugin_irq_handler()`. |
-| **Display & Touch** | Fixes Goodix GT9886 debugfs buffer use-after-free, registers `ABS_MT_PRESSURE` when `panel_max_p` is set, and removes an unused `conn->display` dereference before the NULL check in `sde_connector.c`. Keeps 60/69/75/81/90 Hz, KCAL, DC dimming, and DT2W. |
-| **GPU & Memory** | Fixes KGSL IOMMU process lookup refcount race and suppressed-pagefault ref leak, moves dispatcher fault clear after `adreno_reset()` result, skips zero `inst_count` samples in `memlat`, and includes optional Adrenoboost (`0..3`). Retains MGLRU, ZRAM multi-comp/writeback, and LZ4 `1.10.0`. |
-| **Thermal & Power** | Validates `cpu_limits` CPU index (`< nr_cpu_ids`), fixes `<= max_level` bound in `cpu_cooling.c`, adds Boeffla-style `wakelock_blocker`, and preserves HyperOS `thermal_message` nodes and s2idle wakeup fixes. |
-| **Storage, USB & CI** | Fixes FunctionFS ep0 event read wait deadlock (`f_fs.c`) and `u64` shift promotion in F2FS `sanity_check_area_boundary()`. Builds all 4 variants in parallel with Clang 21 + `ccache` into AnyKernel3 ZIPs. |
-| **Root & Extras** | Silences per-APK `pr_info` spam in KernelSU `throne_tracker.c`. Ships paired `root` and completely root-free `noroot` builds. |
+| **Charging & USB PD** | Fixes Samsung PD+PPS connect/disconnect loop (`-EBUSY` Request TX restores `tx_msgid` and returns to `PE_SNK_READY`), scans all PDO slots, avoids hijacking PPS chargers onto Fixed 9 V / 2 A, clamps fixed 9 V RDO `max_current` to `2000 mA`, fixes mA vs uA comparison in `PE_SNK_TRANSITION_SINK`, wakes/cancels 9 V work on disconnect/hard reset and teardown, checks bypass vote results under `bypass_lock`, and defers bypass eval out of `usb_plugin_irq_handler()`. |
+| **Display & Touch** | Fixes Goodix GT9886 debugfs buffer use-after-free, `goodix_msg_printf()` remaining-size calculation, drops `BUG_ON`, and removes an unused `conn->display` dereference before the NULL check in `sde_connector.c`. Keeps 60/69/75/81/90 Hz, KCAL, DC dimming, and DT2W. |
+| **GPU, CPU & Memory** | Adds `TEO` cpuidle, `Devfreq Boost`, `kshrink_slabd`, ARM64 NEON `lz4armv8.S`, `ZRAM-IR` (`zstd`), `KSM` `smart_scan`, `deadline` default, split `schedutil` rate limits, and optional Adrenoboost (`0..3`). Fixes KGSL IOMMU refcount race, suppressed-pagefault leak, invalid-ctx queue wait, dispatcher fault order, and `memlat` zero `inst_count`. |
+| **Thermal, Power & Net** | Validates `cpu_limits` CPU index (`< nr_cpu_ids`), fixes `<= max_level` bound in `cpu_cooling.c`, adds Boeffla-style `wakelock_blocker`, enables TCP Fast Open (`TFO=3`), and preserves HyperOS `thermal_message` nodes and s2idle wakeup fixes. |
+| **Storage, USB & CI** | Fixes FunctionFS ep0 event read wait deadlock (`f_fs.c`), F2FS `u64` shift promotion and xattr/dnode self-ref checks, and `f2fs_warn()`. Builds all 4 variants in parallel with Clang 21 + `ccache` into AnyKernel3 ZIPs. |
+| **Root & Extras** | Silences per-APK `pr_info` spam in KernelSU `throne_tracker.c` and periodic FG/SMB1390 status logs. Ships paired `root` and completely root-free `noroot` builds. |
 
 <br/>
 
@@ -68,7 +68,7 @@ To revert, restore your backed-up `boot.img` and `dtbo.img` in recovery or via `
 ### Documentation
 
 - **[Features & Tunables](Documentation/features.md)** — full breakdown of subsystems, defaults, and sysfs paths.
-- **[v3.3 Release Notes (Upcoming)](Documentation/releases/release-v3.3.md)** — summary, variant matrix, verification, and rollback notes.
+- **[v3.3 Release Notes](Documentation/releases/release-v3.3.md)** — summary, variant matrix, verification, and rollback notes.
 - **[Flashing & Recovery](Documentation/flashing.md)** — AnyKernel3 flashing, dynamic vs legacy guide, and rollback.
 - **[Build Guide](Documentation/build.md)** — branches, defconfigs, Clang 21 build commands, and 4-way CI workflow.
 - **[Changelog](CHANGELOG.md)** — changes since `v3.2-elts`.
