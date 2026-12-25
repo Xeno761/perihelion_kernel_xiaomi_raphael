@@ -7607,8 +7607,21 @@ void kswapd_stop(int nid)
 	}
 
 	if (pgdat->kcompressd) {
+		struct page *page;
+		struct writeback_control wbc = {
+			.sync_mode = WB_SYNC_NONE,
+			.nr_to_write = SWAP_CLUSTER_MAX,
+			.range_start = 0,
+			.range_end = LLONG_MAX,
+			.for_reclaim = 1,
+		};
+
 		kthread_stop(pgdat->kcompressd);
 		pgdat->kcompressd = NULL;
+		while (kfifo_out(&pgdat->kcompress_fifo, &page, sizeof(page))) {
+			__swap_writepage(page, &wbc, end_swap_bio_write);
+			put_page(page);
+		}
 		kfifo_free(&pgdat->kcompress_fifo);
 	}
 }
