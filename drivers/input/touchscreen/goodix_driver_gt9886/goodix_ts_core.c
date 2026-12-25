@@ -294,10 +294,12 @@ void goodix_msg_printf(const char *fmt, ...)
 	va_list args;
 	int r;
 
-	if (goodix_dbg.pos < goodix_dbg.buf.size) {
+	if (goodix_dbg.buf.data && goodix_dbg.pos < goodix_dbg.buf.size - 1) {
+		size_t remain = goodix_dbg.buf.size - goodix_dbg.pos;
+
 		va_start(args, fmt);
 		r = vscnprintf(goodix_dbg.buf.data + goodix_dbg.pos,
-			       goodix_dbg.buf.size - 1, fmt, args);
+			       remain, fmt, args);
 		goodix_dbg.pos += r;
 		va_end(args);
 	}
