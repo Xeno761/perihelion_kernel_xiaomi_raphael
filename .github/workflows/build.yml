@@ -11,6 +11,7 @@ on:
         options:
           - all
           - perihelion-main
+          - perihelion-main-root
           - perihelion-legacy
 
 permissions:
@@ -40,7 +41,8 @@ jobs:
           - raphael_defconfig
           - raphael_noroot_defconfig
         exclude:
-          - branch: ${{ inputs.variant == 'perihelion-legacy' && 'perihelion-main' || inputs.variant == 'perihelion-main' && 'perihelion-legacy' || '' }}
+          - branch: ${{ inputs.variant == 'perihelion-legacy' && 'perihelion-main' || (inputs.variant == 'perihelion-main' || inputs.variant == 'perihelion-main-root') && 'perihelion-legacy' || '' }}
+          - defconfig: ${{ inputs.variant == 'perihelion-main-root' && 'raphael_noroot_defconfig' || '' }}
 
     steps:
       - name: Checkout ${{ matrix.branch }}
