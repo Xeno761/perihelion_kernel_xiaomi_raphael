@@ -164,6 +164,8 @@ struct devfreq {
 
 	struct srcu_notifier_head transition_notifier_list;
 	bool dev_suspended;
+	bool max_boost;
+	bool is_boost_device;
 };
 
 struct devfreq_freqs {
