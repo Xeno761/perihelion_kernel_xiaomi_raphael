@@ -47,3 +47,12 @@ __read_mostly = {
 	[0 ... NR_CPUS-1]  = lz4_decompress_asm_select,
 };
 
+int lz4_decompress_safe_accel(uint8_t **dst_ptr, uint8_t *dst_begin,
+			      uint8_t *dst_end, const uint8_t **src_ptr,
+			      const uint8_t *src_end, bool dip)
+{
+	if (!lz4_decompress_accel_enable())
+		return -1;
+	return (int)lz4_decompress_asm(dst_ptr, dst_begin, dst_end,
+				       src_ptr, src_end, dip);
+}
