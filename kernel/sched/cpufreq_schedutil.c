@@ -147,9 +147,14 @@ static bool sugov_update_next_freq(struct sugov_policy *sg_policy, u64 time,
 	 * systems. A check for arch_scale_freq_invariant() is omitted here
 	 * because unconditionally rechecking the rate limit is cheaper.
 	 */
-	if (next_freq == sg_policy->next_freq ||
-	    sugov_should_rate_limit(sg_policy, time, next_freq))
+	if (next_freq == sg_policy->next_freq)
 		return false;
+
+	if (sugov_should_rate_limit(sg_policy, time, next_freq)) {
+		/* Allow identical raw demand to be re-evaluated once rate limit expires. */
+		sg_policy->cached_raw_freq = 0;
+		return false;
+	}
 
 must_update:
 	sg_policy->next_freq = next_freq;

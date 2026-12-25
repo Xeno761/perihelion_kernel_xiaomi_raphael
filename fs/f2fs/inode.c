@@ -228,6 +228,13 @@ static bool sanity_check_inode(struct inode *inode, struct page *node_page)
 		return false;
 	}
 
+	if (le32_to_cpu(ri->i_xattr_nid) == inode->i_ino) {
+		set_sbi_flag(sbi, SBI_NEED_FSCK);
+		f2fs_warn(sbi, "%s: corrupted xattr_nid i_ino=%lx, xattr_nid=%u run fsck to fix.",
+			  __func__, inode->i_ino, le32_to_cpu(ri->i_xattr_nid));
+		return false;
+	}
+
 	if (f2fs_sb_has_flexible_inline_xattr(sbi)
 			&& !f2fs_has_extra_attr(inode)) {
 		set_sbi_flag(sbi, SBI_NEED_FSCK);
