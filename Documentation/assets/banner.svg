@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="Perihelion Kernel — Xiaomi Redmi K20 Pro / Mi 9T Pro (raphael)">
+  <defs>
+    <clipPath id="clip">
+      <rect width="1200" height="340" rx="10"/>
+    </clipPath>
+    <radialGradient id="bg" cx="78%" cy="50%" r="80%">
+      <stop offset="0%" stop-color="#191614"/>
+      <stop offset="50%" stop-color="#0C0F14"/>
+      <stop offset="100%" stop-color="#080A0E"/>
+    </radialGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF0C2" stop-opacity="1"/>
+      <stop offset="18%" stop-color="#F2C15A" stop-opacity="0.72"/>
+      <stop offset="44%" stop-color="#D98A36" stop-opacity="0.22"/>
+      <stop offset="72%" stop-color="#D9A441" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0C0F14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="orbitFront" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6B7280" stop-opacity="0.16"/>
+      <stop offset="52%" stop-color="#D9A441" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#FFF0C2" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="orbitBack" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6B7280" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#D9A441" stop-opacity="0.22"/>
+    </linearGradient>
+    <radialGradient id="planetGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F2D184" stop-opacity="0.85"/>
+      <stop offset="45%" stop-color="#D9A441" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#0C0F14" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g clip-path="url(#clip)">
+    <rect width="1200" height="340" fill="url(#bg)"/>
+
+    <!-- Sparse natural stars -->
+    <g fill="#EAECEF">
+      <circle cx="84" cy="48" r="0.8" opacity="0.26"/>
+      <circle cx="196" cy="292" r="0.7" opacity="0.20"/>
+      <circle cx="298" cy="56" r="1.0" opacity="0.28"/>
+      <circle cx="442" cy="36" r="0.7" opacity="0.18"/>
+      <circle cx="548" cy="296" r="0.9" opacity="0.24"/>
+      <circle cx="624" cy="64" r="0.8" opacity="0.22"/>
+      <circle cx="712" cy="288" r="0.7" opacity="0.20"/>
+      <circle cx="818" cy="42" r="1.0" opacity="0.30"/>
+      <circle cx="1084" cy="54" r="0.8" opacity="0.24"/>
+      <circle cx="1142" cy="272" r="0.9" opacity="0.26"/>
+      <circle cx="102" cy="188" r="0.6" opacity="0.16"/>
+      <circle cx="388" cy="284" r="0.7" opacity="0.18"/>
+      <circle cx="944" cy="304" r="0.8" opacity="0.22"/>
+    </g>
+
+    <!-- Back orbital arc -->
+    <ellipse cx="780" cy="176" rx="280" ry="74" transform="rotate(-11 780 176)"
+             fill="none" stroke="url(#orbitBack)" stroke-width="1.2"/>
+
+    <!-- Sun positioned close to the perihelion node on the right -->
+    <circle cx="965" cy="158" r="168" fill="url(#sun)"/>
+    <circle cx="965" cy="158" r="24" fill="#FFF3CC" opacity="0.96"/>
+    <circle cx="965" cy="158" r="32" fill="none" stroke="#F2D184" stroke-width="0.9" opacity="0.35"/>
+
+    <!-- Secondary subtle orbital guide -->
+    <ellipse cx="780" cy="176" rx="224" ry="52" transform="rotate(-11 780 176)"
+             fill="none" stroke="#D9A441" stroke-width="0.7" stroke-dasharray="3 7" opacity="0.20"/>
+
+    <!-- Front orbital arc (perihelion pass) -->
+    <path d="M 505 230 A 280 74 -11 0 0 1054 122"
+          fill="none" stroke="url(#orbitFront)" stroke-width="1.8" stroke-linecap="round"/>
+
+    <!-- Planet right at perihelion (closest point to the sun) -->
+    <circle cx="1044" cy="144" r="24" fill="url(#planetGlow)"/>
+    <circle cx="1044" cy="144" r="5.5" fill="#F8E7B4"/>
+    <circle cx="1044" cy="144" r="8.5" fill="none" stroke="#EAECEF" stroke-width="0.8" opacity="0.5"/>
+
+    <!-- Subtle hairline border -->
+    <rect x="0.5" y="0.5" width="1199" height="339" rx="10"
+          fill="none" stroke="#FFFFFF" stroke-opacity="0.06"/>
+
+    <!-- Left typography (matching Aphelion family) -->
+    <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+      <text x="72" y="108" font-size="12" font-weight="600" letter-spacing="4" fill="#D9A441" opacity="0.92">
+        SNAPDRAGON 855  ·  SM8150  ·  LINUX 4.14.357 ELTS
+      </text>
+      <text x="70" y="176" font-size="58" font-weight="700" letter-spacing="-1.2" fill="#F3F4F6">
+        Perihelion
+      </text>
+      <text x="72" y="218" font-size="18" font-weight="400" letter-spacing="0.2" fill="#9CA3AF">
+        Xiaomi Redmi K20 Pro  /  Mi 9T Pro  (raphael)
+      </text>
+      <line x1="72" y1="242" x2="148" y2="242" stroke="#D9A441" stroke-width="2" opacity="0.8"/>
+      <text x="72" y="272" font-size="13" font-weight="500" letter-spacing="1.8" fill="#6B7280">
+        DYNAMIC &amp; LEGACY  ·  ROOT &amp; NOROOT  ·  BY XENOOP
+      </text>
+    </g>
+  </g>
+</svg>

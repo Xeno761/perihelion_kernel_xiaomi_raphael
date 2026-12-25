@@ -1,16 +1,17 @@
-<div align="center">
+<img src="Documentation/assets/banner.svg" alt="Perihelion Kernel — Xiaomi Redmi K20 Pro / Mi 9T Pro (raphael)" width="100%"/>
 
-# Perihelion Kernel
+<p align="center">
+  <a href="https://github.com/Xeno761/perihelion_kernel_xiaomi_raphael/releases/latest"><img src="https://img.shields.io/github/v/release/Xeno761/perihelion_kernel_xiaomi_raphael?label=Release&color=D9A441&labelColor=0C0F14&style=flat-square" alt="Latest release"/></a>
+  <a href="https://github.com/Xeno761/perihelion_kernel_xiaomi_raphael/releases"><img src="https://img.shields.io/github/downloads/Xeno761/perihelion_kernel_xiaomi_raphael/total?label=Downloads&color=343B48&labelColor=0C0F14&style=flat-square" alt="Total downloads"/></a>
+  <img src="https://img.shields.io/badge/Kernel-4.14.357--ELTS-343B48?labelColor=0C0F14&style=flat-square" alt="Linux 4.14.357 ELTS"/>
+  <img src="https://img.shields.io/badge/SoC-SM8150-343B48?labelColor=0C0F14&style=flat-square" alt="SM8150"/>
+  <img src="https://img.shields.io/badge/License-GPL--2.0-343B48?labelColor=0C0F14&style=flat-square" alt="GPL-2.0"/>
+</p>
 
-### Xiaomi Redmi K20 Pro / Mi 9T Pro (`raphael` / `raphaelin`) | Snapdragon 855 (SM8150)
-
-[![Release](https://img.shields.io/github/v/release/Xeno761/perihelion_kernel_xiaomi_raphael?style=flat-square)](https://github.com/Xeno761/perihelion_kernel_xiaomi_raphael/releases/latest)
-[![Linux](https://img.shields.io/badge/Linux-4.14.357--ELTS-blue?style=flat-square)](https://github.com/openela/kernel-lts)
-[![License](https://img.shields.io/badge/License-GPL--2.0-green?style=flat-square)](COPYING)
-
-[Download](https://github.com/Xeno761/perihelion_kernel_xiaomi_raphael/releases/latest) | [Which File to Pick](#which-file-should-i-download) | [Installation](#installation) | [Features](#features) | [FAQ](#faq) | [Building](#building-from-source)
-
-</div>
+<p align="center">
+  Longevity-focused Linux 4.14 OpenELA ELTS kernel for the <b>Xiaomi Redmi K20 Pro / Mi 9T Pro</b> (<code>raphael</code> / <code>raphaelin</code>).<br/>
+  <a href="https://github.com/Xeno761/perihelion_kernel_xiaomi_raphael/releases/latest">Download</a> · <a href="#which-file-should-i-download">Variants</a> · <a href="#installation">Install</a> · <a href="#features">Features</a> · <a href="#faq">FAQ</a> · <a href="#building-from-source">Build</a>
+</p>
 
 ---
 
