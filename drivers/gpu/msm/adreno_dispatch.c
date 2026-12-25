@@ -1171,6 +1171,9 @@ static inline int _wait_for_room_in_context_queue(
 
 		if (ret <= 0)
 			return (ret == 0) ? -ETIMEDOUT : (int) ret;
+
+		if (kgsl_context_invalid(&drawctxt->base))
+			return -EDEADLK;
 	}
 
 	return 0;
