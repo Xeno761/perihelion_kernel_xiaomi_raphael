@@ -14,6 +14,7 @@
 #include <linux/suspend.h>
 #include <linux/seq_file.h>
 #include <linux/debugfs.h>
+#include <linux/moduleparam.h>
 #include <linux/pm_wakeirq.h>
 #include <linux/irq.h>
 #include <linux/interrupt.h>
@@ -577,12 +578,82 @@ static bool wakeup_source_not_registered(struct wakeup_source *ws)
  * core of the event by incrementing the counter of of wakeup events being
  * processed.
  */
+/* Optional semicolon-delimited wakelock blocker list (empty = stock). */
+#define WL_BLOCKER_MAX_LEN 512
+static char wakelock_blocker[WL_BLOCKER_MAX_LEN];
+static DEFINE_SPINLOCK(wl_blocker_lock);
+
+static int wl_blocker_set(const char *val, const struct kernel_param *kp)
+{
+	unsigned long flags;
+	size_t len = strnlen(val, WL_BLOCKER_MAX_LEN);
+
+	if (len >= WL_BLOCKER_MAX_LEN)
+		return -ENOSPC;
+	spin_lock_irqsave(&wl_blocker_lock, flags);
+	strlcpy(wakelock_blocker, val, WL_BLOCKER_MAX_LEN);
+	if (len && wakelock_blocker[len - 1] == '\n')
+		wakelock_blocker[len - 1] = '\0';
+	spin_unlock_irqrestore(&wl_blocker_lock, flags);
+	return 0;
+}
+
+static int wl_blocker_get(char *buf, const struct kernel_param *kp)
+{
+	unsigned long flags;
+	int ret;
+
+	spin_lock_irqsave(&wl_blocker_lock, flags);
+	ret = scnprintf(buf, PAGE_SIZE, "%s\n", wakelock_blocker);
+	spin_unlock_irqrestore(&wl_blocker_lock, flags);
+	return ret;
+}
+
+static const struct kernel_param_ops wl_blocker_ops = {
+	.set = wl_blocker_set,
+	.get = wl_blocker_get,
+};
+module_param_cb(wakelock_blocker, &wl_blocker_ops, NULL, 0644);
+
+static bool is_wakelock_blocked(const char *name)
+{
+	const char *p, *end;
+	size_t nlen, len;
+	unsigned long flags;
+	bool blocked = false;
+
+	if (!name || !name[0] || likely(!READ_ONCE(wakelock_blocker[0])))
+		return false;
+	nlen = strlen(name);
+	spin_lock_irqsave(&wl_blocker_lock, flags);
+	if (!wakelock_blocker[0])
+		goto out;
+	p = wakelock_blocker;
+	while (*p) {
+		end = strchr(p, ';');
+		len = end ? (size_t)(end - p) : strlen(p);
+		if (len == nlen && !strncmp(p, name, nlen)) {
+			blocked = true;
+			break;
+		}
+		if (!end)
+			break;
+		p = end + 1;
+	}
+out:
+	spin_unlock_irqrestore(&wl_blocker_lock, flags);
+	return blocked;
+}
+
 static void wakeup_source_activate(struct wakeup_source *ws)
 {
 	unsigned int cec;
 
 	if (WARN_ONCE(wakeup_source_not_registered(ws),
 			"unregistered wakeup source\n"))
+		return;
+
+	if (is_wakelock_blocked(ws->name))
 		return;
 
 	ws->active = true;
