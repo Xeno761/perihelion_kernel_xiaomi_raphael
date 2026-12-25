@@ -817,7 +817,7 @@ int f2fs_get_dnode_of_data(struct dnode_of_data *dn, pgoff_t index, int mode)
 			done = true;
 		} else if (mode == LOOKUP_NODE_RA && i == level && level > 1) {
 			if (nids[i] == dn->inode->i_ino) {
-				f2fs_msg(sbi->sb, KERN_WARNING,
+				f2fs_warn(sbi,
 					"%s: inode (%lu) has corrupted nid (%u)",
 					__func__, dn->inode->i_ino, nids[i]);
 				err = -EFSCORRUPTED;
@@ -830,7 +830,7 @@ int f2fs_get_dnode_of_data(struct dnode_of_data *dn, pgoff_t index, int mode)
 			}
 			done = true;
 		} else if (!done && nids[i] == dn->inode->i_ino) {
-			f2fs_msg(sbi->sb, KERN_WARNING,
+			f2fs_warn(sbi,
 				"%s: inode (%lu) has corrupted nid (%u)",
 				__func__, dn->inode->i_ino, nids[i]);
 			err = -EFSCORRUPTED;
