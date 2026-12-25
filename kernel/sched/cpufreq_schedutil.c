@@ -679,8 +679,8 @@ rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count
 	if (kstrtouint(buf, 10, &rate_limit_us))
 		return -EINVAL;
 
+	/* Preserve down_rate_limit_us when legacy ROM scripts write rate_limit_us. */
 	tunables->up_rate_limit_us = rate_limit_us;
-	tunables->down_rate_limit_us = rate_limit_us;
 	sugov_update_rate_limits(attr_set, tunables);
 
 	return count;
