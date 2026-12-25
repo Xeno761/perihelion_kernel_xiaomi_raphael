@@ -6720,7 +6720,7 @@ irqreturn_t usb_plugin_irq_handler(int irq, void *data)
 	else
 		smblib_usb_plugin_locked(chg);
 
-	smblib_eval_bypass_charging(chg);
+	schedule_work(&chg->bms_update_work);
 
 	return IRQ_HANDLED;
 }
