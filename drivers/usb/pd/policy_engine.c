@@ -398,6 +398,7 @@ struct usbpd {
 	struct work_struct	restart_host_work;
 	struct delayed_work	request_9v_after_verify_work;
 	u8			retry_9v_count;
+	bool			has_pps_apdo;
 	struct hrtimer		timer;
 	bool			sm_queued;
 
@@ -1042,6 +1043,7 @@ static int pd_eval_src_caps(struct usbpd *pd)
 	}
 
 	pd->pps_weak_limit = false;
+	pd->has_pps_apdo = false;
 	pd->peer_usb_comm = PD_SRC_PDO_FIXED_USB_COMM(first_pdo);
 	pd->peer_pr_swap = PD_SRC_PDO_FIXED_PR_SWAP(first_pdo);
 	pd->peer_dr_swap = PD_SRC_PDO_FIXED_DR_SWAP(first_pdo);
@@ -1084,6 +1086,8 @@ static int pd_eval_src_caps(struct usbpd *pd)
 				(PD_SRC_PDO_TYPE(pdo) == PD_SRC_PDO_TYPE_AUGMENTED) ? "PPS" : "PD2.0",
 				max_volt, min_volt, max_curr);
 	}
+
+	pd->has_pps_apdo = pps_found;
 
 	if (pps_found && pps_max_power > 0 && pps_max_power < USBPD_WEAK_PPS_POWER)
 		pd->pps_weak_limit = true;
@@ -1738,7 +1742,8 @@ static void usbpd_set_state(struct usbpd *pd, enum usbpd_state next_state)
 			start_src_ams(pd, false);
 
 		kobject_uevent(&pd->dev.kobj, KOBJ_CHANGE);
-		if (pd->current_pr == PR_SINK && pd->selected_pdo <= 1 &&
+		if (pd->current_pr == PR_SINK && !pd->has_pps_apdo &&
+				pd->selected_pdo <= 1 &&
 				usbpd_find_fixed_9v_pdo(pd)) {
 			usbpd_info(&pd->dev, "SNK_READY: schedule generic 9V PDO request\n");
 			schedule_delayed_work(&pd->request_9v_after_verify_work,
@@ -1938,7 +1943,8 @@ static void usbpd_set_state(struct usbpd *pd, enum usbpd_state next_state)
 					SVDM_CMD_TYPE_INITIATOR, 0, NULL, 0);
 
 		kobject_uevent(&pd->dev.kobj, KOBJ_CHANGE);
-		if (pd->current_pr == PR_SINK && pd->selected_pdo <= 1 &&
+		if (pd->current_pr == PR_SINK && !pd->has_pps_apdo &&
+				pd->selected_pdo <= 1 &&
 				usbpd_find_fixed_9v_pdo(pd)) {
 			usbpd_info(&pd->dev, "SNK_READY: schedule generic 9V PDO request\n");
 			schedule_delayed_work(&pd->request_9v_after_verify_work,
@@ -2739,8 +2745,10 @@ static void request_9v_after_verify_work(struct work_struct *w)
 
 	mutex_lock(&pd->swap_lock);
 
-	if (pd->current_pr != PR_SINK)
+	if (pd->current_pr != PR_SINK || pd->has_pps_apdo) {
+		pd->retry_9v_count = 0;
 		goto out;
+	}
 
 	if (!pd->verifed)
 		usbpd_info(&pd->dev,
@@ -2853,6 +2861,7 @@ static void usbpd_sm(struct work_struct *w)
 		pd->requested_current = 0;
 		pd->selected_pdo = pd->requested_pdo = 0;
 		pd->retry_9v_count = 0;
+		pd->has_pps_apdo = false;
 		cancel_delayed_work_sync(&pd->request_9v_after_verify_work);
 		pd->peer_usb_comm = pd->peer_pr_swap = pd->peer_dr_swap = false;
 		memset(&pd->received_pdos, 0, sizeof(pd->received_pdos));
@@ -2943,6 +2952,7 @@ static void usbpd_sm(struct work_struct *w)
 		pd->in_explicit_contract = false;
 		pd->selected_pdo = pd->requested_pdo = 0;
 		pd->retry_9v_count = 0;
+		pd->has_pps_apdo = false;
 		cancel_delayed_work_sync(&pd->request_9v_after_verify_work);
 		pd->rdo = 0;
 		rx_msg_cleanup(pd);
@@ -4770,8 +4780,9 @@ static ssize_t usbpd_verifed_store(struct device *dev,
 			usbpd_set_state(pd, PE_SEND_SOFT_RESET);
 			return size;
 		}
-		schedule_delayed_work(&pd->request_9v_after_verify_work,
-				msecs_to_jiffies(500));
+		if (!pd->has_pps_apdo)
+			schedule_delayed_work(&pd->request_9v_after_verify_work,
+					msecs_to_jiffies(500));
 	}
 
 	return size;
