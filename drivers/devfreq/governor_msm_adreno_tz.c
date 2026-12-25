@@ -127,9 +127,32 @@ static DEVICE_ATTR(suspend_time, 0444,
 		suspend_time_show,
 		NULL);
 
+/* Adrenoboost: 0=off (stock), 1=low, 2=medium, 3=high. */
+static unsigned int adrenoboost;
+
+static ssize_t adrenoboost_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%u\n", adrenoboost);
+}
+
+static ssize_t adrenoboost_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	unsigned int val;
+
+	if (kstrtouint(buf, 10, &val) || val > 3)
+		return -EINVAL;
+	WRITE_ONCE(adrenoboost, val);
+	return count;
+}
+
+static DEVICE_ATTR_RW(adrenoboost);
+
 static const struct device_attribute *adreno_tz_attr_list[] = {
 		&dev_attr_gpu_load,
 		&dev_attr_suspend_time,
+		&dev_attr_adrenoboost,
 		NULL
 };
 
@@ -397,6 +420,15 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 		level += val;
 		level = max(level, 0);
 		level = min_t(int, level, devfreq->profile->max_state - 1);
+	}
+
+	/*
+	 * Apply optional Adrenoboost step-up (lower index = higher GPU clock)
+	 * only when active workload is present and boosting is enabled.
+	 */
+	if (READ_ONCE(adrenoboost) && level > 0 && val <= 0) {
+		int boost = READ_ONCE(adrenoboost);
+		level = max(0, level - boost);
 	}
 
 	*freq = devfreq->profile->freq_table[level];
