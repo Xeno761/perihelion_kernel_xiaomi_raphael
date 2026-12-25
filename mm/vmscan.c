@@ -502,6 +502,13 @@ static unsigned long do_shrink_slab(struct shrink_control *shrinkctl,
  *
  * Returns the number of reclaimed slab objects.
  */
+static struct task_struct *kshrink_slabd_task __read_mostly;
+static DECLARE_WAIT_QUEUE_HEAD(kshrink_slabd_wait);
+static atomic_t kshrink_slabd_pending = ATOMIC_INIT(0);
+static gfp_t kshrink_slabd_gfp;
+static int kshrink_slabd_nid;
+static int kshrink_slabd_prio = DEF_PRIORITY;
+
 static unsigned long shrink_slab(gfp_t gfp_mask, int nid,
 				 struct mem_cgroup *memcg,
 				 int priority)
@@ -512,6 +519,21 @@ static unsigned long shrink_slab(gfp_t gfp_mask, int nid,
 
 	if (memcg && (!memcg_kmem_enabled() || !mem_cgroup_online(memcg)))
 		return 0;
+
+	/*
+	 * Offload light direct-reclaim slab shrinking to kshrink_slabd so
+	 * foreground threads avoid stalling on slow shrinkers. Severe pressure
+	 * (priority <= DEF_PRIORITY / 2), kswapd, and memcg stay synchronous.
+	 */
+	if (kshrink_slabd_task && current != kshrink_slabd_task &&
+	    !current_is_kswapd() && !memcg && priority > DEF_PRIORITY / 2) {
+		WRITE_ONCE(kshrink_slabd_gfp, gfp_mask);
+		WRITE_ONCE(kshrink_slabd_nid, nid);
+		WRITE_ONCE(kshrink_slabd_prio, priority);
+		atomic_set_release(&kshrink_slabd_pending, 1);
+		wake_up_interruptible(&kshrink_slabd_wait);
+		return 0;
+	}
 
 	read_lock(&shrinker_rwlock);
 	/* Use the RCU list iteration primitive to allow concurrent additions */
@@ -7626,6 +7648,27 @@ void kswapd_stop(int nid)
 	}
 }
 
+static int kshrink_slabd(void *unused)
+{
+	current->flags |= PF_MEMALLOC | PF_SWAPWRITE | PF_KSWAPD;
+	set_freezable();
+
+	while (!kthread_should_stop()) {
+		wait_event_freezable(kshrink_slabd_wait,
+			atomic_read(&kshrink_slabd_pending) ||
+			kthread_should_stop());
+		if (kthread_should_stop())
+			break;
+		if (atomic_xchg_acquire(&kshrink_slabd_pending, 0))
+			shrink_slab(READ_ONCE(kshrink_slabd_gfp),
+				    READ_ONCE(kshrink_slabd_nid),
+				    NULL, READ_ONCE(kshrink_slabd_prio));
+	}
+
+	current->flags &= ~(PF_MEMALLOC | PF_SWAPWRITE | PF_KSWAPD);
+	return 0;
+}
+
 static int __init kswapd_init(void)
 {
 	int nid, ret;
@@ -7637,6 +7680,12 @@ static int __init kswapd_init(void)
 					"mm/vmscan:online", kswapd_cpu_online,
 					NULL);
 	WARN_ON(ret < 0);
+	kshrink_slabd_task = kthread_run(kshrink_slabd, NULL, "kshrink_slabd");
+	if (IS_ERR(kshrink_slabd_task)) {
+		pr_err("Failed to start kshrink_slabd: %ld\n",
+		       PTR_ERR(kshrink_slabd_task));
+		kshrink_slabd_task = NULL;
+	}
 	return 0;
 }
 
