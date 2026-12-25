@@ -1776,6 +1776,7 @@ static int zram_write_page(struct zram *zram, struct page *page, u32 index)
 	struct zcomp_strm *zstrm;
 	unsigned long element;
 	bool same_filled;
+	u32 prio = ZRAM_PRIMARY_COMP;
 
 	mem = kmap_atomic(page);
 	same_filled = page_same_filled(mem, &element);
@@ -1797,7 +1798,33 @@ static int zram_write_page(struct zram *zram, struct page *page, u32 index)
 
 	if (comp_len >= huge_class_size) {
 		zcomp_stream_put(zstrm);
-		return write_incompressible_page(zram, page, index);
+		zstrm = NULL;
+#ifdef CONFIG_ZRAM_MULTI_COMP
+		/* Immediate recompression: try secondary compressors before storing raw. */
+		{
+			u32 p;
+
+			for (p = ZRAM_SECONDARY_COMP; p < ZRAM_MAX_COMPS; p++) {
+				if (!zram->comps[p])
+					continue;
+				zstrm = zcomp_stream_get(zram->comps[p]);
+				mem = kmap_atomic(page);
+				ret = zcomp_compress(zram->comps[p], zstrm,
+						     mem, &comp_len);
+				kunmap_atomic(mem);
+				if (!ret && comp_len < huge_class_size) {
+					prio = p;
+					break;
+				}
+				zcomp_stream_put(zstrm);
+				zstrm = NULL;
+				if (unlikely(ret))
+					ret = 0;
+			}
+		}
+#endif
+		if (!zstrm)
+			return write_incompressible_page(zram, page, index);
 	}
 
 	handle = zs_malloc(zram->mem_pool, comp_len,
@@ -1822,6 +1849,10 @@ static int zram_write_page(struct zram *zram, struct page *page, u32 index)
 	zram_free_page(zram, index);
 	zram_set_handle(zram, index, handle);
 	zram_set_obj_size(zram, index, comp_len);
+#ifdef CONFIG_ZRAM_MULTI_COMP
+	if (prio != ZRAM_PRIMARY_COMP)
+		zram_set_priority(zram, index, prio);
+#endif
 	zram_slot_unlock(zram, index);
 
 	/* Update stats */
