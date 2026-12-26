@@ -3347,6 +3347,18 @@ static void usbpd_sm(struct work_struct *w)
 			else
 				usbpd_set_state(pd,
 						PE_SNK_WAIT_FOR_CAPABILITIES);
+		} else if (pd->in_explicit_contract &&
+				(IS_DATA(rx_msg, MSG_VDM) ||
+				 IS_CTRL(rx_msg, MSG_NOT_SUPPORTED) ||
+				 IS_CTRL(rx_msg, MSG_PS_RDY))) {
+			usbpd_dbg(&pd->dev,
+				"Ignoring stray %s while awaiting ACCEPT\n",
+				msg_to_string(PD_MSG_HDR_TYPE(rx_msg->hdr),
+					PD_MSG_HDR_COUNT(rx_msg->hdr),
+					PD_MSG_HDR_IS_EXTENDED(rx_msg->hdr)));
+			if (IS_DATA(rx_msg, MSG_VDM))
+				handle_vdm_rx(pd, rx_msg);
+			kick_sm(pd, SENDER_RESPONSE_TIME);
 		} else if (rx_msg) {
 			usbpd_err(&pd->dev, "Invalid response to sink request\n");
 			usbpd_set_state(pd, PE_SEND_SOFT_RESET);
