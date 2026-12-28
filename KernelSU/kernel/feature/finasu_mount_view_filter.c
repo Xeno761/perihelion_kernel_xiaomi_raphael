@@ -13,6 +13,7 @@
 #include <linux/fs.h>
 #include <linux/kernel.h>
 #include <linux/mm.h>
+#include <linux/mnt_namespace.h>
 #include <linux/mount.h>
 #include <linux/mutex.h>
 #include <linux/path.h>
@@ -428,23 +429,37 @@ static int ksu_mvf_install_hooks(void)
 
 static int ksu_mvf_resolve_symbols(void)
 {
+    unsigned int i, family;
+
+#if !defined(MODULE) && defined(CONFIG_PROC_FS)
+    /* CONFIG_KALLSYMS_ALL may be disabled, hiding .rodata file_operations from kallsyms. */
+    const struct file_operations *const builtin_ops[ARRAY_SIZE(ksu_mvf_hooks)] = {
+        &proc_mounts_operations,
+        &proc_mountinfo_operations,
+        &proc_mountstats_operations,
+    };
+#else
     static const char *const names[] = {
         "proc_mounts_operations",
         "proc_mountinfo_operations",
         "proc_mountstats_operations",
     };
     unsigned long addrs[ARRAY_SIZE(names)] = { 0 };
-    unsigned int i, family;
     int ret = ksu_lookup_kernel_symbols(names, addrs, ARRAY_SIZE(names));
 
     if (ret != (int)ARRAY_SIZE(names))
         return ret < 0 ? ret : -ENODEV;
+#endif
     for (i = 0; i < ARRAY_SIZE(ksu_mvf_hooks); i++) {
         struct ksu_mvf_hook *hook = &ksu_mvf_hooks[i];
 
+#if !defined(MODULE) && defined(CONFIG_PROC_FS)
+        hook->ops = builtin_ops[i];
+#else
         if (!addrs[i])
             return -ENODEV;
         hook->ops = (const struct file_operations *)addrs[i];
+#endif
         hook->open_slot = &hook->ops->open;
         hook->original_open = READ_ONCE(*hook->open_slot);
         if (!hook->original_open)

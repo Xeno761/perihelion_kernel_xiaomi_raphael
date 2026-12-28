@@ -222,6 +222,7 @@ int ksu_setup_preinit_file(struct filename **filename_ptr, struct user_arg_ptr *
     struct file *file;
     struct path path;
     int fd, len;
+    size_t orig_len;
 
     if (likely(!READ_ONCE(ksu_preinit_file)))
         return -EINVAL;
@@ -251,8 +252,14 @@ int ksu_setup_preinit_file(struct filename **filename_ptr, struct user_arg_ptr *
     }
     path_put(&path);
 
-    memset((void *)(*filename_ptr)->name, 0, strlen((*filename_ptr)->name));
-    memcpy((void *)(*filename_ptr)->name, (void *)fd_path, strlen(fd_path));
+    orig_len = strlen((*filename_ptr)->name);
+    if (len < 0 || (size_t)len >= sizeof(fd_path) || (size_t)len > orig_len) {
+        pr_err("preinit: %s exceeds %zu bytes, booting without preinit\n", fd_path, orig_len);
+        ksu_close_fd(fd);
+        return -EINVAL;
+    }
+    memset((void *)(*filename_ptr)->name, 0, orig_len);
+    memcpy((void *)(*filename_ptr)->name, fd_path, len);
 
     pr_info("preinit: exec runner via %s\n", fd_path);
     return fd;
