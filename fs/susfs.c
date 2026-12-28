@@ -52,6 +52,7 @@ static DEFINE_HASHTABLE(SUS_TYPE_HLIST, 10);
 
 struct st_susfs_sus_type_hlist {
 	struct hlist_node                       node;
+	u32                                     type_value;
 };
 
 int susfs_add_sus_type(const char *secctx, u32 type_value) {
@@ -61,6 +62,8 @@ int susfs_add_sus_type(const char *secctx, u32 type_value) {
 
 	mutex_lock(&susfs_mutex_lock_sus_type);
 	hash_for_each_possible_safe(SUS_TYPE_HLIST, tmp_entry, tmp_hlist_node, node, type_value) {
+		if (tmp_entry->type_value != type_value)
+			continue;
 		SUSFS_LOGE("secctx '%s', type_value '%u', was added before already\n",
 			secctx, type_value);
 		err = -EINVAL;
@@ -73,6 +76,7 @@ int susfs_add_sus_type(const char *secctx, u32 type_value) {
 		goto unlock;
 	}
 
+	new_entry->type_value = type_value;
 	hash_add_rcu(SUS_TYPE_HLIST, &new_entry->node, type_value);
 	SUSFS_LOGI_RL("secctx '%s', type '%u', has been added to SUS_TYPE_HLIST\n",
 					secctx, type_value);
@@ -85,13 +89,14 @@ bool susfs_is_sus_type_rcu(u32 type_value) {
 	struct st_susfs_sus_type_hlist *entry = NULL;
 
 	hash_for_each_possible_rcu(SUS_TYPE_HLIST, entry, node, type_value) {
-		return true;
+		if (entry->type_value == type_value)
+			return true;
 	}
 	return false;
 }
 
 static DEFINE_MUTEX(susfs_mutex_lock_sus_avd_allowed_hlist);
-static DEFINE_HASHTABLE(SUS_AVD_ALLOWED_HLIST, 18);
+static DEFINE_HASHTABLE(SUS_AVD_ALLOWED_HLIST, 10);
 
 struct susfs_sus_av_rule {
 	struct hlist_node node;
@@ -126,7 +131,7 @@ int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u32 c_type, u32 or
 
 	mutex_lock(&susfs_mutex_lock_sus_avd_allowed_hlist);
 
-	entry = kzalloc(sizeof(*entry), GFP_ATOMIC);
+	entry = kzalloc(sizeof(*entry), GFP_KERNEL);
 	if (!entry) {
 		err = -ENOMEM;
 		goto unlock;
@@ -317,13 +322,54 @@ out_copy_to_user:
 	SUSFS_LOGI("CMD_SUSFS_ADD_SUS_PATH_LOOP -> ret: %d\n", info.err);
 }
 
+static void susfs_flag_sus_path_inode(const char *pathname) {
+	struct path path;
+	struct inode *inode;
+	struct fuse_inode *fi = NULL;
+
+	if (kern_path(pathname, 0, &path))
+		return;
+	inode = d_backing_inode(path.dentry);
+	if (!inode || !inode->i_mapping) {
+		path_put(&path);
+		return;
+	}
+	if (inode->i_sb->s_magic == FUSE_SUPER_MAGIC) {
+		fi = get_fuse_inode(inode);
+		if (fi && fi->inode.i_mapping) {
+			if (!test_bit(AS_FLAGS_SUS_PATH, &fi->inode.i_mapping->flags))
+				set_bit(AS_FLAGS_SUS_PATH, &fi->inode.i_mapping->flags);
+			if (!test_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags))
+				set_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags);
+		}
+	} else if (!test_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags)) {
+		set_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags);
+	}
+	path_put(&path);
+}
+
+static const char *const susfs_default_hidden_paths[] = {
+	"/data/adb",
+	"/data/adb/ksud",
+	"/data/adb/ksu",
+	"/data/adb/modules",
+	"/data/adb/modules_update",
+	"/data/adb/post-fs-data.d",
+	"/data/adb/service.d",
+};
+
 static void susfs_run_sus_path_loop(void) {
 	struct st_susfs_sus_path_list *cursor = NULL;
 	struct path path;
 	struct inode *inode;
 	struct fuse_inode *fi = NULL;
 	const struct cred *saved = override_creds(ksu_cred);
-	int srcu_idx = srcu_read_lock(&susfs_srcu_sus_path_loop);
+	int srcu_idx, i;
+
+	for (i = 0; i < ARRAY_SIZE(susfs_default_hidden_paths); i++)
+		susfs_flag_sus_path_inode(susfs_default_hidden_paths[i]);
+
+	srcu_idx = srcu_read_lock(&susfs_srcu_sus_path_loop);
 
 	list_for_each_entry_rcu(cursor, &LH_SUS_PATH_LOOP, list) {
 		if (!kern_path(cursor->target_pathname, 0, &path))
@@ -1213,6 +1259,7 @@ struct filename *susfs_open_redirect_spoof_do_sys_openat(struct inode *inode) {
 
 	hash_for_each_possible_rcu(OPEN_REDIRECT_HLIST, entry, node, inode->i_ino) {
 		if (!entry->reversed_lookup_only &&
+			entry->target_ino == inode->i_ino &&
 			entry->target_dev == inode->i_sb->s_dev)
 		{
 			switch(entry->info.uid_scheme) {
@@ -1257,6 +1304,7 @@ int susfs_open_redirect_spoof_vfs_readlink(struct inode *inode, char __user *buf
 
 	hash_for_each_possible_rcu(OPEN_REDIRECT_HLIST, entry, node, inode->i_ino) {
 		if (entry->reversed_lookup_only &&
+			entry->target_ino == inode->i_ino &&
 			entry->target_dev == inode->i_sb->s_dev)
 		{
 			SUSFS_LOGI("spoof path '%s' to '%s'\n",
@@ -1288,16 +1336,17 @@ int susfs_open_redirect_spoof_do_proc_readlink(struct inode *inode, char *tmp_bu
 
 	hash_for_each_possible_rcu(OPEN_REDIRECT_HLIST, entry, node, inode->i_ino) {
 		if (entry->reversed_lookup_only &&
+			entry->target_ino == inode->i_ino &&
 			entry->target_dev == inode->i_sb->s_dev)
 		{
 			SUSFS_LOGI("spoof path '%s' to '%s'\n",
 					entry->info.target_pathname, entry->info.redirected_pathname);
-			if (strlen(entry->info.redirected_pathname) >= buflen) {
+			if (buflen <= 0 || strlen(entry->info.redirected_pathname) >= (size_t)buflen) {
 				SUSFS_LOGE("buflen not big enough\n");
 				srcu_read_unlock(&susfs_srcu_open_redirect, srcu_idx);
 				return -ENAMETOOLONG;
 			}
-			strscpy(tmp_buf, entry->info.redirected_pathname, SUSFS_MAX_LEN_PATHNAME - 1);
+			strscpy(tmp_buf, entry->info.redirected_pathname, buflen);
 			srcu_read_unlock(&susfs_srcu_open_redirect, srcu_idx);
 			return 0;
 		}
@@ -1317,6 +1366,7 @@ int susfs_open_redirect_spoof_show_map_vma_srcu(struct inode *inode, unsigned lo
 
 	hash_for_each_possible_rcu(OPEN_REDIRECT_HLIST, entry, node, inode->i_ino) {
 		if (entry->reversed_lookup_only &&
+			entry->target_ino == inode->i_ino &&
 			entry->target_dev == inode->i_sb->s_dev)
 		{
 			SUSFS_LOGI("spoof maps ino/dev/name for redirected path: '%s'\n",
@@ -1399,6 +1449,7 @@ static DEFINE_MUTEX(susfs_mutex_lock_priority_uid_filter);
 static char *susfs_priority_app_strings = NULL;
 /* Ensures that there is only one resolving thread running at the same time */
 static atomic_t susfs_priority_app_strings_running = ATOMIC_INIT(0);
+static u64 susfs_priority_uid_filter_gen;
 
 /*
  * Checks whether the given string is a valid app package name.
@@ -1663,11 +1714,12 @@ void susfs_set_priority_uid_filter(void __user **user_info) {
 	kvfree(susfs_priority_app_strings);
 	susfs_priority_app_strings = new_app_strings;
 	new_app_strings = NULL;
+	susfs_priority_uid_filter_gen++;
 	if (!is_uid_filter_set_before)
 		is_uid_filter_set_before = true;
 	mutex_unlock(&susfs_mutex_lock_priority_uid_filter);
-	synchronize_rcu();
-	kfree_rcu(old_bitmap, rcu);
+	if (old_bitmap)
+		kfree_rcu(old_bitmap, rcu);
 
 	SUSFS_LOGI("the priority uid filter is set\n");
 	err = 0;
@@ -1698,6 +1750,7 @@ static int susfs_priority_app_strings_worker(void *data) {
 	struct cred *orig_cred = NULL;
 	char *app_strings = NULL;
 	size_t app_str_len = 0;
+	u64 start_gen = 0;
 	int ret = 0;
 
 	/*
@@ -1711,6 +1764,7 @@ static int susfs_priority_app_strings_worker(void *data) {
 
 	/* take a snapshot of the stored app package names */
 	mutex_lock(&susfs_mutex_lock_priority_uid_filter);
+	start_gen = susfs_priority_uid_filter_gen;
 	if (susfs_priority_app_strings) {
 		app_str_len = strlen(susfs_priority_app_strings);
 		app_strings = kvmalloc(app_str_len + 1, GFP_KERNEL | __GFP_ZERO);
@@ -1736,12 +1790,16 @@ static int susfs_priority_app_strings_worker(void *data) {
 	 * the new one, which is then published to the readers.
 	 */
 	mutex_lock(&susfs_mutex_lock_priority_uid_filter);
+	if (susfs_priority_uid_filter_gen != start_gen) {
+		mutex_unlock(&susfs_mutex_lock_priority_uid_filter);
+		goto out_restore_creds;
+	}
 	old_bitmap = rcu_dereference_protected(priority_uid_filter_bitmap, lockdep_is_held(&susfs_mutex_lock_priority_uid_filter));
 	rcu_assign_pointer(priority_uid_filter_bitmap, new_bitmap);
 	new_bitmap = NULL;
 	mutex_unlock(&susfs_mutex_lock_priority_uid_filter);
-	synchronize_rcu();
-	kfree_rcu(old_bitmap, rcu);
+	if (old_bitmap)
+		kfree_rcu(old_bitmap, rcu);
 
 	SUSFS_LOGI("the uids of the priority uid filter are resolved again\n");
 

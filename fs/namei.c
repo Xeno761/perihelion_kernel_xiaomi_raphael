@@ -1690,8 +1690,10 @@ static struct dentry *lookup_real(struct inode *dir, struct dentry *dentry,
 	}
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	if (dentry && !IS_ERR(dentry) && dentry->d_inode &&
-	    susfs_is_inode_sus_path(dentry->d_inode))
+	    susfs_is_inode_sus_path(dentry->d_inode)) {
+		dput(dentry);
 		return ERR_PTR(susfs_inode_permission(dir, flags));
+	}
 #endif
 	return dentry;
 }
@@ -1704,8 +1706,10 @@ static struct dentry *__lookup_hash(const struct qstr *name,
 	if (dentry) {
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 		if (!IS_ERR(dentry) && dentry->d_inode &&
-		    susfs_is_inode_sus_path(dentry->d_inode))
+		    susfs_is_inode_sus_path(dentry->d_inode)) {
+			dput(dentry);
 			return ERR_PTR(susfs_inode_permission(base->d_inode, flags));
+		}
 #endif
 		return dentry;
 	}
@@ -2249,13 +2253,16 @@ static int link_path_walk(const char *name, struct nameidata *nd)
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 		dentry = nd->path.dentry;
-		if (dentry->d_inode &&
-		    susfs_is_inode_sus_path(dentry->d_inode)) {
-			err = susfs_inode_permission(dentry->d_parent->d_inode,
-						     nd->flags);
-			if (err)
-				return err;
-			return -ENOENT;
+		{
+			struct inode *sinode = READ_ONCE(dentry->d_inode);
+			if (sinode && susfs_is_inode_sus_path(sinode)) {
+				struct dentry *sparent = READ_ONCE(dentry->d_parent);
+				struct inode *pinode = sparent ? READ_ONCE(sparent->d_inode) : NULL;
+				if (!pinode)
+					return (nd->flags & LOOKUP_RCU) ? -ECHILD : -ENOENT;
+				err = susfs_inode_permission(pinode, nd->flags);
+				return err ? err : -ENOENT;
+			}
 		}
 #endif
 
@@ -3519,11 +3526,16 @@ static int do_last(struct nameidata *nd,
 	}
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-	if (dir->d_inode && susfs_is_inode_sus_path(dir->d_inode)) {
-		error = susfs_inode_permission(dir->d_parent->d_inode, nd->flags);
-		if (error)
-			return error;
-		return -ENOENT;
+	{
+		struct inode *sinode = READ_ONCE(dir->d_inode);
+		if (sinode && susfs_is_inode_sus_path(sinode)) {
+			struct dentry *sparent = READ_ONCE(dir->d_parent);
+			struct inode *pinode = sparent ? READ_ONCE(sparent->d_inode) : NULL;
+			if (!pinode)
+				return (nd->flags & LOOKUP_RCU) ? -ECHILD : -ENOENT;
+			error = susfs_inode_permission(pinode, nd->flags);
+			return error ? error : -ENOENT;
+		}
 	}
 #endif
 
@@ -3635,13 +3647,16 @@ finish_lookup:
 		return error;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	susfs_dentry = nd->path.dentry;
-	if (susfs_dentry && !IS_ERR(susfs_dentry) && susfs_dentry->d_inode &&
-	    susfs_is_inode_sus_path(susfs_dentry->d_inode)) {
-		error = susfs_inode_permission(susfs_dentry->d_parent->d_inode,
-					       nd->flags);
-		if (error)
-			return error;
-		return -ENOENT;
+	if (susfs_dentry && !IS_ERR(susfs_dentry)) {
+		struct inode *sinode = READ_ONCE(susfs_dentry->d_inode);
+		if (sinode && susfs_is_inode_sus_path(sinode)) {
+			struct dentry *sparent = READ_ONCE(susfs_dentry->d_parent);
+			struct inode *pinode = sparent ? READ_ONCE(sparent->d_inode) : NULL;
+			if (!pinode)
+				return (nd->flags & LOOKUP_RCU) ? -ECHILD : -ENOENT;
+			error = susfs_inode_permission(pinode, nd->flags);
+			return error ? error : -ENOENT;
+		}
 	}
 #endif
 finish_open:
