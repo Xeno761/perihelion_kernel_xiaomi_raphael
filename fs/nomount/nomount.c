@@ -132,7 +132,7 @@ static int nm_rebind_path(struct nm_rule_info *rule_info)
     struct dentry *dentry = rule_info->r_path.dentry;
     struct inode *old_inode = d_backing_inode(dentry), *new_inode;
     struct dentry *parent, *new;
-    const char *name;
+    char name_buf[NAME_MAX + 1];
     unsigned seq;
     u16 len;
 
@@ -142,13 +142,21 @@ static int nm_rebind_path(struct nm_rule_info *rule_info)
     for (;;) {
         seq = raw_seqcount_begin(&dentry->d_seq);
         parent = dget_parent(dentry);
-        name = dentry->d_name.name;
         len = dentry->d_name.len;
+        if (len <= NAME_MAX) {
+            memcpy(name_buf, dentry->d_name.name, len);
+            name_buf[len] = '\0';
+        }
         if (!read_seqcount_retry(&dentry->d_seq, seq)) break;
         dput(parent);
     }
 
-    new = nm_lookup_one_len_unlocked(name, parent, len);
+    if (len > NAME_MAX) {
+        dput(parent);
+        return -ENAMETOOLONG;
+    }
+
+    new = nm_lookup_one_len_unlocked(name_buf, parent, len);
     dput(parent);
     if (IS_ERR(new)) return PTR_ERR(new);
 
@@ -942,7 +950,7 @@ static struct dentry *nm_dir_lookup(struct inode *dir, struct dentry *dentry, un
         goto negative_dentry;
     r_dir = d_backing_inode(info->r_path.dentry);
 
-    if (r_dir->i_sb != dir->i_sb && !nm_dir_lookup_tolerates_cross_sb(r_dir->i_sb)) {
+    if (r_dir->i_sb != dir->i_sb) {
         struct dentry *backing;
 
         if (IS_ERR((backing = nm_lookup_one_len_unlocked(dentry->d_name.name, info->r_path.dentry, dentry->d_name.len))))
@@ -1376,6 +1384,11 @@ static void nm_hijack_dentry_ops(struct inode *dir, struct dentry *dentry, bool 
             } else if (current_orig == NM_DOP_INITIALIZING) {
                 while (smp_load_acquire(&iop->orig_dops) == NM_DOP_INITIALIZING) cpu_relax();
             }
+            current_orig = smp_load_acquire(&iop->orig_dops);
+            if (current_orig != orig) {
+                spin_unlock(&dentry->d_lock);
+                return;
+            }
         }
         new_flags = dentry->d_flags | DCACHE_OP_REVALIDATE;
         dentry->d_op = &iop->fake_dops;
@@ -1414,7 +1427,7 @@ static void nm_clear_dops_sb(struct super_block *sb)
             spin_unlock(&dentry->d_lock);
 
             if (is_virtual)
-                d_drop(dentry);
+                __d_drop(dentry);
         }
         spin_unlock(&inode->i_lock);
     }
