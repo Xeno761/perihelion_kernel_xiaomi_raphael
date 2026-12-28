@@ -2,7 +2,9 @@
 #include <linux/fs.h>
 #include <linux/init.h>
 #include <linux/proc_fs.h>
+#include <linux/cred.h>
 #include <linux/seq_file.h>
+#include <linux/string.h>
 #include <asm/setup.h>
 
 #define INITRAMFS_STR_FIND "skip_initramfs"
@@ -28,8 +30,69 @@ extern struct static_key_false susfs_is_fake_cmdline_or_bootconfig_buffer_set;
 extern void susfs_spoof_cmdline_or_bootconfig(struct seq_file *m);
 #endif
 
+static void cmdline_mask_boot_state(struct seq_file *m, const char *src)
+{
+	static const struct {
+		const char *key;
+		const char *val;
+	} masks[] = {
+		{ "androidboot.verifiedbootstate=", "green" },
+		{ "androidboot.vbmeta.device_state=", "locked" },
+		{ "androidboot.flash.locked=", "1" },
+		{ "androidboot.veritymode=", "enforcing" },
+		{ "androidboot.warranty_bit=", "0" },
+		{ "androidboot.selinux=", "enforcing" },
+	};
+	bool has_flash_locked = false;
+	const char *p = src;
+	bool first = true;
+
+	while (*p) {
+		const char *tok_end;
+		size_t tok_len, i;
+		bool replaced = false;
+
+		while (*p == ' ' || *p == '\t')
+			p++;
+		if (!*p)
+			break;
+		tok_end = p;
+		while (*tok_end && *tok_end != ' ' && *tok_end != '\t')
+			tok_end++;
+		tok_len = tok_end - p;
+
+		if (!first)
+			seq_putc(m, ' ');
+		first = false;
+
+		for (i = 0; i < ARRAY_SIZE(masks); i++) {
+			size_t klen = strlen(masks[i].key);
+
+			if (tok_len >= klen && !strncmp(p, masks[i].key, klen)) {
+				seq_puts(m, masks[i].key);
+				seq_puts(m, masks[i].val);
+				if (i == 2)
+					has_flash_locked = true;
+				replaced = true;
+				break;
+			}
+		}
+		if (!replaced)
+			seq_write(m, p, tok_len);
+		p = tok_end;
+	}
+	if (!has_flash_locked) {
+		if (!first)
+			seq_putc(m, ' ');
+		seq_puts(m, "androidboot.flash.locked=1");
+	}
+	seq_putc(m, '\n');
+}
+
 static int cmdline_proc_show(struct seq_file *m, void *v)
 {
+	const char *src = using_dynamic_partitions ? proc_command_line : saved_command_line;
+
 #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
 	if (static_branch_unlikely(&susfs_is_fake_cmdline_or_bootconfig_buffer_set)) {
 		susfs_spoof_cmdline_or_bootconfig(m);
@@ -37,10 +100,11 @@ static int cmdline_proc_show(struct seq_file *m, void *v)
 		return 0;
 	}
 #endif
-	if (using_dynamic_partitions)
-		seq_printf(m, "%s\n", proc_command_line);
-	else
-		seq_printf(m, "%s\n", saved_command_line);
+	if ((current_uid().val % 100000) >= 10000) {
+		cmdline_mask_boot_state(m, src);
+		return 0;
+	}
+	seq_printf(m, "%s\n", src);
 
 	return 0;
 }
