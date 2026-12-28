@@ -1217,7 +1217,7 @@ static ssize_t gtp_fod_status_show(struct device *dev,
 {
 	struct goodix_ts_core *core_data = dev_get_drvdata(dev);
 
-	return snprintf(buf, 10, "%d\n", core_data->fod_ok);
+	return snprintf(buf, 10, "%d\n", core_data->fod_status);
 }
 
 static ssize_t gtp_fod_status_store(struct device *dev,
@@ -1225,11 +1225,15 @@ static ssize_t gtp_fod_status_store(struct device *dev,
 				    const char *buf, size_t count)
 {
 	struct goodix_ts_core *core_data = dev_get_drvdata(dev);
-	//struct goodix_ts_event *ts_event = &core_data->ts_event;
-	ts_info("buf:%s, count:%zu\n", buf, count);
-	sscanf(buf, "%u", &core_data->fod_ok);
+	unsigned int val;
+	int ret;
 
-	//goodix_ts_input_report(core_data->input_dev,&ts_event->event_data.touch_data);
+	ts_info("buf:%s, count:%zu\n", buf, count);
+	ret = kstrtouint(buf, 0, &val);
+	if (ret)
+		return ret;
+
+	core_data->fod_status = !!val;
 	core_data->gesture_enabled = core_data->double_wakeup |
 				     core_data->fod_status |
 				     core_data->aod_status;
