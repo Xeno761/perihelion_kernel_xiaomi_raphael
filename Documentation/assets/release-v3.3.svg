@@ -1,61 +1,127 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Perihelion Kernel v3.3">
   <defs>
     <clipPath id="rc">
-      <rect width="1200" height="320" rx="10"/>
+      <rect width="1200" height="320" rx="12"/>
     </clipPath>
-    <radialGradient id="eclipseGlow" cx="58%" cy="50%" r="58%">
-      <stop offset="0%" stop-color="#FFF0C2" stop-opacity="0.52"/>
-      <stop offset="38%" stop-color="#D9A441" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#090B0F" stop-opacity="0"/>
+    <clipPath id="verClip">
+      <text x="68" y="188" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="2">v3.3</text>
+    </clipPath>
+    <radialGradient id="bgR" cx="78%" cy="50%" r="80%">
+      <stop offset="0%" stop-color="#301606"/>
+      <stop offset="48%" stop-color="#140A04"/>
+      <stop offset="100%" stop-color="#050302"/>
     </radialGradient>
-    <linearGradient id="horizon" x1="1" y1="0" x2="0" y2="0">
-      <stop offset="0%" stop-color="#EAECEF" stop-opacity="0.18"/>
-      <stop offset="45%" stop-color="#D9A441" stop-opacity="0.55"/>
-      <stop offset="100%" stop-color="#D9A441" stop-opacity="0"/>
+    <radialGradient id="corona" cx="56%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#FFF0C4" stop-opacity="0.62"/>
+      <stop offset="34%" stop-color="#F5A63A" stop-opacity="0.30"/>
+      <stop offset="68%" stop-color="#B84B10" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#050302" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rimArc" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="45%" stop-color="#FFC257" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#D95B16" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="bgR" x1="0" y1="0" x2="1" y2="0.4">
-      <stop offset="0%" stop-color="#090B0F"/>
-      <stop offset="65%" stop-color="#110F0D"/>
-      <stop offset="100%" stop-color="#19140E"/>
+    <linearGradient id="horizonBeam" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0%" stop-color="#FFE09C" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#F5A63A" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#F5A63A" stop-opacity="0"/>
     </linearGradient>
+    <linearGradient id="pulseBeam" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="42%" stop-color="#FFCA63" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#D95B16" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFF0C4" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#FFF0C4" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="diamondGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="30%" stop-color="#FFD07A" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#E06D18" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blurGlow" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1400" height="520">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="diamondF" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
   </defs>
+
   <g clip-path="url(#rc)">
     <rect width="1200" height="320" fill="url(#bgR)"/>
 
-    <!-- Sparse stars -->
-    <g fill="#EAECEF">
-      <circle cx="110" cy="48" r="0.8" opacity="0.22"/>
-      <circle cx="340" cy="64" r="0.7" opacity="0.18"/>
-      <circle cx="520" cy="42" r="0.9" opacity="0.24"/>
-      <circle cx="660" cy="260" r="0.8" opacity="0.20"/>
-      <circle cx="230" cy="276" r="0.7" opacity="0.18"/>
-      <circle cx="1120" cy="62" r="0.9" opacity="0.26"/>
-      <circle cx="1060" cy="270" r="0.8" opacity="0.22"/>
+    <!-- Twinkling stars -->
+    <g fill="#FFEED6">
+      <circle cx="96" cy="48" r="0.9"><animate attributeName="opacity" values="0.2;0.85;0.2" dur="3.1s" repeatCount="indefinite"/></circle>
+      <circle cx="248" cy="64" r="0.7" opacity="0.28"/>
+      <circle cx="408" cy="38" r="1.1"><animate attributeName="opacity" values="0.72;0.18;0.72" dur="2.7s" repeatCount="indefinite"/></circle>
+      <circle cx="576" cy="52" r="0.8"><animate attributeName="opacity" values="0.2;0.76;0.2" dur="3.9s" repeatCount="indefinite"/></circle>
+      <circle cx="678" cy="264" r="0.9"><animate attributeName="opacity" values="0.62;0.16;0.62" dur="3.0s" repeatCount="indefinite"/></circle>
+      <circle cx="186" cy="272" r="0.8"><animate attributeName="opacity" values="0.18;0.8;0.18" dur="3.6s" repeatCount="indefinite"/></circle>
+      <circle cx="446" cy="284" r="0.7" opacity="0.24"/>
+      <circle cx="1126" cy="62" r="1.0"><animate attributeName="opacity" values="0.25;0.9;0.25" dur="2.5s" repeatCount="indefinite"/></circle>
+      <circle cx="1072" cy="268" r="0.8"><animate attributeName="opacity" values="0.68;0.2;0.68" dur="3.4s" repeatCount="indefinite"/></circle>
     </g>
 
-    <!-- Horizon line running into right-side crescent -->
-    <line x1="0" y1="160" x2="1200" y2="160" stroke="url(#horizon)" stroke-width="1"/>
+    <!-- Horizon beam with sweeping gold pulse (right -> left, opposite Aphelion) -->
+    <rect x="0" y="159.5" width="1200" height="1" fill="url(#horizonBeam)"/>
+    <rect x="1220" y="159" width="240" height="2" fill="url(#pulseBeam)" filter="url(#blurGlow)">
+      <animate attributeName="x" values="1240;-260" dur="5.0s" repeatCount="indefinite"/>
+    </rect>
 
-    <!-- Opposite right-lit crescent eclipse motif with subtle pulse and drift -->
-    <g transform="translate(915 160) rotate(-10)">
-      <circle r="158" fill="url(#eclipseGlow)">
-        <animate attributeName="r" values="150;166;150" dur="9s" repeatCount="indefinite"/>
+    <!-- Right-lit crescent solar eclipse (-12 deg) -->
+    <g transform="translate(905 160) rotate(-12)">
+      <circle r="164" fill="url(#corona)">
+        <animate attributeName="r" values="148;184;148" dur="4.2s" repeatCount="indefinite"/>
       </circle>
-      <circle r="112" fill="none" stroke="#EAECEF" stroke-opacity="0.10" stroke-width="1"/>
-      <circle r="86" fill="#F2D184" opacity="0.90"/>
-      <circle cx="-14" cy="0" r="84" fill="#0E0D0C">
-        <animate attributeName="cx" values="-14;-19;-14" dur="12s" repeatCount="indefinite"/>
+      <circle r="114" fill="none" stroke="#FFD07A" stroke-opacity="0.12" stroke-width="1"/>
+      <g filter="url(#diamondF)">
+        <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="5.5s" repeatCount="indefinite"/>
+        <circle r="86" fill="none" stroke="url(#rimArc)" stroke-width="3" stroke-linecap="round"
+                stroke-dasharray="210 330"/>
+      </g>
+      <circle r="86" fill="#FFC857" opacity="0.94"/>
+      <circle cx="-14" cy="0" r="84" fill="#0D0704">
+        <animate attributeName="cx" values="-14;-23;-14" dur="6s" repeatCount="indefinite"/>
       </circle>
-      <circle r="86" fill="none" stroke="#D9A441" stroke-opacity="0.48" stroke-width="1"/>
+      <circle r="86" fill="none" stroke="#FFB945" stroke-opacity="0.52" stroke-width="1"/>
+      <!-- Golden flare on right limb -->
+      <g transform="translate(86 0)">
+        <circle r="28" fill="url(#diamondGlow)">
+          <animate attributeName="r" values="20;34;20" dur="3.2s" repeatCount="indefinite"/>
+        </circle>
+        <g fill="#FFF5D9" filter="url(#diamondF)">
+          <path d="M0 -30 L1 -1 L30 0 L1 1 L0 30 L-1 1 L-30 0 L-1 -1 Z">
+            <animate attributeName="opacity" values="0.6;1;0.6" dur="3.2s" repeatCount="indefinite"/>
+          </path>
+        </g>
+        <circle r="4" fill="#FFFFFF"/>
+      </g>
     </g>
 
-    <!-- Left release typography -->
-    <g transform="translate(72 0)">
-      <text y="106" fill="#D9A441" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" letter-spacing="3">PERIHELION KERNEL  ·  RELEASE</text>
-      <text x="-4" y="186" fill="#F4F5F7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="84" font-weight="600" letter-spacing="2">v3.3</text>
-      <text y="232" fill="#A1A8B3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1.8">RAPHAEL / RAPHAELIN  ·  SM8150  ·  LINUX 4.14.357</text>
+    <!-- Left release typography + subtle sheen -->
+    <g>
+      <text x="72" y="102" fill="#F2B44C" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" letter-spacing="3.2">PERIHELION KERNEL  ·  RELEASE</text>
+      <text x="68" y="188" fill="#FAF6F0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="2">v3.3</text>
+      <g clip-path="url(#verClip)">
+        <rect x="-120" y="108" width="120" height="100" fill="url(#sheen)" transform="skewX(-20)">
+          <animate attributeName="x" values="520;-160" dur="5.2s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+      <text x="72" y="232" fill="#C4A682" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="2">RAPHAEL  ·  SM8150  ·  4.14.357</text>
     </g>
 
-    <rect x="0.5" y="0.5" width="1199" height="319" rx="9.5" fill="none" stroke="#1E242E" stroke-width="1"/>
+    <rect x="0.5" y="0.5" width="1199" height="319" rx="11.5" fill="none" stroke="#FFB945" stroke-opacity="0.18" stroke-width="1"/>
   </g>
 </svg>

@@ -5,18 +5,18 @@ All notable changes for Perihelion Kernel (`raphael` / `raphaelin`).
 ## `v3.4-elts`
 
 ### Added
-- Built-in SMB and NFS file sharing (including Samsung Storage Share).
-- Support for ISO/UDF disc images, large NTFS drives, and UTF-8 file names on USB/SD storage.
-- Support for Logitech wireless receivers, battery reporting for accessories, USB serial/Ethernet adapters, USB/IP, and virtual USB audio.
-- Background app freezing support (Re:Kernel) that stays out of the way of the fingerprint reader and ROM freezer.
-- Automatic cleanup of stale wakelocks.
+- SMB & NFS file sharing (Samsung Storage Share)
+- ISO, UDF, large NTFS & UTF-8 USB/SD support
+- Logitech receivers & accessory battery levels
+- USB serial/Ethernet, USB/IP & virtual USB audio
+- Re:Kernel support & stale wakelock cleanup
 
 ### Fixed
-- Fixed encrypted SMB connections failing when connecting to another device (such as Storage Share).
-- Fixed network shares preventing the phone from sleeping.
-- Fixed the file-sharing server failing to start under SELinux enforcing.
-- Fixed read errors on compressed system partitions.
-- Fixed false fingerprint gesture triggers on the touchscreen.
+- Encrypted Storage Share connections
+- Network shares blocking deep sleep
+- File-sharing server blocked under SELinux enforcing
+- Read errors on compressed system partitions
+- False fingerprint gesture triggers
 
 ## `v3.3-elts`
 
