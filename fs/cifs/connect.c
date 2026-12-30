@@ -615,7 +615,9 @@ cifs_readv_from_socket(struct TCP_Server_Info *server, struct msghdr *smb_msg)
 		if (server_unresponsive(server))
 			return -ECONNABORTED;
 
+		freezer_do_not_count();
 		length = sock_recvmsg(server->ssocket, smb_msg, 0);
+		freezer_count();
 
 		if (server->tcpStatus == CifsExiting)
 			return -ESHUTDOWN;

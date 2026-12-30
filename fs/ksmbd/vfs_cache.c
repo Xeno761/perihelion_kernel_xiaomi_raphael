@@ -860,7 +860,7 @@ static int ksmbd_durable_scavenger(void *dummy)
 	unsigned int min_timeout = 1;
 	bool found_fp_timeout;
 	LIST_HEAD(scavenger_list);
-	unsigned long remaining_jiffies;
+	long remaining_jiffies;
 
 	__module_get(THIS_MODULE);
 
@@ -871,12 +871,12 @@ static int ksmbd_durable_scavenger(void *dummy)
 
 		found_fp_timeout = false;
 
-		remaining_jiffies = wait_event_timeout(dh_wq,
+		remaining_jiffies = wait_event_freezable_timeout(dh_wq,
 				   ksmbd_durable_scavenger_alive() == false,
 				   __msecs_to_jiffies(min_timeout));
-		if (remaining_jiffies)
+		if (remaining_jiffies > 0)
 			min_timeout = jiffies_to_msecs(remaining_jiffies);
-		else
+		else if (remaining_jiffies == 0)
 			min_timeout = DURABLE_HANDLE_MAX_TIMEOUT;
 
 		write_lock(&global_ft.lock);
