@@ -6,6 +6,7 @@
   <img src="https://img.shields.io/badge/Kernel-4.14.357--ELTS-343B48?labelColor=0C0F14&style=flat-square" alt="Linux 4.14.357 ELTS"/>
   <img src="https://img.shields.io/badge/SoC-SM8150-343B48?labelColor=0C0F14&style=flat-square" alt="SM8150"/>
   <img src="https://img.shields.io/badge/License-GPL--2.0-343B48?labelColor=0C0F14&style=flat-square" alt="GPL-2.0"/>
+  <a href="https://buymeacoffee.com/Xeno2OP"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=0C0F14&style=flat-square" alt="Buy Me a Coffee"/></a>
 </p>
 
 <p align="center">
@@ -44,3 +45,7 @@ Back up `boot.img` and `dtbo.img`, flash the matching ZIP from [Releases](https:
 <br/>
 
 [v3.4 Notes](Documentation/releases/release-v3.4.md) · [v3.3 Notes](Documentation/releases/release-v3.3.md) · [Features](Documentation/features.md) · [Flashing](Documentation/flashing.md) · [Build](Documentation/build.md) · [Changelog](CHANGELOG.md)
+
+---
+
+☕ Maintaining these builds takes time and late nights — if Perihelion helped you out, you can [buy me a coffee](https://buymeacoffee.com/Xeno2OP). Totally optional, always appreciated.
