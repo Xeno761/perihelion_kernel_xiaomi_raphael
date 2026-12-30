@@ -434,11 +434,11 @@ build_preauth_ctxt(struct smb2_preauth_neg_context *pneg_ctxt)
 static void
 build_encrypt_ctxt(struct smb2_encryption_neg_context *pneg_ctxt)
 {
+	/* Only advertise AES-128-CCM until AES-128-GCM AEAD is implemented. */
 	pneg_ctxt->ContextType = SMB2_ENCRYPTION_CAPABILITIES;
-	pneg_ctxt->DataLength = cpu_to_le16(6);
-	pneg_ctxt->CipherCount = cpu_to_le16(2);
-	pneg_ctxt->Ciphers[0] = SMB2_ENCRYPTION_AES128_GCM;
-	pneg_ctxt->Ciphers[1] = SMB2_ENCRYPTION_AES128_CCM;
+	pneg_ctxt->DataLength = cpu_to_le16(4);
+	pneg_ctxt->CipherCount = cpu_to_le16(1);
+	pneg_ctxt->Ciphers[0] = SMB2_ENCRYPTION_AES128_CCM;
 }
 
 static void
@@ -455,7 +455,8 @@ assemble_neg_contexts(struct smb2_negotiate_req *req)
 	req->NegotiateContextOffset = cpu_to_le32(OFFSET_OF_NEG_CONTEXT);
 	req->NegotiateContextCount = cpu_to_le16(2);
 	inc_rfc1001_len(req, 4 + sizeof(struct smb2_preauth_neg_context)
-			+ sizeof(struct smb2_encryption_neg_context)); /* calculate hash */
+			+ sizeof(struct smb2_encryption_neg_context)
+			- sizeof(__le16));
 }
 #else
 static void assemble_neg_contexts(struct smb2_negotiate_req *req)
@@ -505,6 +506,10 @@ SMB2_negotiate(const unsigned int xid, struct cifs_ses *ses)
 		return rc;
 
 	req->hdr.sync_hdr.SessionId = 0;
+#ifdef CONFIG_CIFS_SMB311
+	memset(server->preauth_sha_hash, 0, SMB2_PREAUTH_HASH_SIZE);
+	memset(ses->preauth_sha_hash, 0, SMB2_PREAUTH_HASH_SIZE);
+#endif
 
 	if (strcmp(ses->server->vals->version_string,
 		   SMB3ANY_VERSION_STRING) == 0) {
@@ -615,6 +620,15 @@ SMB2_negotiate(const unsigned int xid, struct cifs_ses *ses)
 		goto neg_exit;
 	}
 	server->dialect = le16_to_cpu(rsp->DialectRevision);
+#ifdef CONFIG_CIFS_SMB311
+	/*
+	 * Keep a copy of the hash after negprot as the starting hash for all
+	 * sessions created on this server.
+	 */
+	if (server->dialect == SMB311_PROT_ID)
+		memcpy(server->preauth_sha_hash, ses->preauth_sha_hash,
+		       SMB2_PREAUTH_HASH_SIZE);
+#endif
 
 	/* BB: add check that dialect was valid given dialect(s) we asked for */
 
@@ -677,6 +691,10 @@ int smb3_validate_negotiate(const unsigned int xid, struct cifs_tcon *tcon)
 	 * sign just this, the first and only signed request on a connection.
 	 * Having validation of negotiate info  helps reduce attack vectors.
 	 */
+	/* In SMB3.1.1 preauth integrity supersedes validate negotiate */
+	if (tcon->ses->server->dialect == SMB311_PROT_ID)
+		return 0;
+
 	if (tcon->ses->session_flags & SMB2_SESSION_FLAG_IS_GUEST)
 		return 0; /* validation requires signing */
 
@@ -1206,6 +1224,11 @@ SMB2_sess_setup(const unsigned int xid, struct cifs_ses *ses,
 	sess_data->buf0_type = CIFS_NO_BUFFER;
 	sess_data->nls_cp = (struct nls_table *) nls_cp;
 	sess_data->previous_session = ses->Suid;
+#ifdef CONFIG_CIFS_SMB311
+	if (server->dialect == SMB311_PROT_ID)
+		memcpy(ses->preauth_sha_hash, server->preauth_sha_hash,
+		       SMB2_PREAUTH_HASH_SIZE);
+#endif
 
 	while (sess_data->func)
 		sess_data->func(sess_data);
