@@ -497,7 +497,40 @@ static int create_socket(struct interface *iface)
 	ksmbd_tcp_nodelay(ksmbd_socket);
 	ksmbd_tcp_reuseaddr(ksmbd_socket);
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 15, 0)
+	/*
+	 * Bind the kernel-internal listener socket directly to the interface
+	 * index instead of going through sock_setbindtodevice() or
+	 * sock_bindtoindex(), both of which check CAP_NET_RAW on u:r:kernel:s0
+	 * and are denied under SELinux enforcing.
+	 */
+	{
+		struct sock *sk = ksmbd_socket->sk;
+		struct net *net = sock_net(sk);
+		int index = 0;
+
+		ret = 0;
+		if (iface->name[0] != '\0') {
+			struct net_device *dev;
+
+			rcu_read_lock();
+			dev = dev_get_by_name_rcu(net, iface->name);
+			if (dev)
+				index = dev->ifindex;
+			rcu_read_unlock();
+			if (!dev)
+				ret = -ENODEV;
+		}
+		if (!ret) {
+			lock_sock(sk);
+			sk->sk_bound_dev_if = index;
+			if (sk->sk_prot->rehash)
+				sk->sk_prot->rehash(sk);
+			sk_dst_reset(sk);
+			release_sock(sk);
+		}
+	}
+#elif LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
 	ret = kernel_setsockopt(ksmbd_socket,
 				SOL_SOCKET,
 				SO_BINDTODEVICE,
