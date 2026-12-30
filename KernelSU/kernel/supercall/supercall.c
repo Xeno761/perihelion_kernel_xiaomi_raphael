@@ -18,6 +18,8 @@
 #include "compat/kernel_compat.h"
 #include "uapi/supercall.h"
 #include "supercall/internal.h"
+#include "manager/manager_identity.h"
+#include "policy/allowlist.h"
 #include "arch.h"
 #include "klog.h" // IWYU pragma: keep
 
@@ -122,9 +124,15 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user 
     pr_info("sys_reboot: intercepted call! magic: 0x%x id: %d\n", magic1, magic2);
 #endif
 
-    // Check if this is a request to install KSU fd
+    // Check if this is a request to install KSU fd (restricted to root, manager, or allowed apps)
     if (magic2 == KSU_INSTALL_MAGIC2) {
-        int fd = ksu_install_fd();
+        uid_t uid = ksu_get_uid_t(current_uid());
+        int fd;
+
+        if (uid != 0 && !is_manager() && !ksu_is_allow_uid_for_current(uid))
+            return 0;
+
+        fd = ksu_install_fd();
         pr_info("[%d] install ksu fd: %d\n", current->pid, fd);
 
         if (copy_to_user((int __user *)*arg, &fd, sizeof(fd))) {

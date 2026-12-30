@@ -619,7 +619,18 @@ static int s_show(struct seq_file *m, void *p)
 	{
 		if (strstr(iter->name, "ksu_") ||
 		    !strncmp(iter->name, "susfs_", 6) ||
-		    !strncmp(iter->name, "ksud", 4))
+		    !strncmp(iter->name, "ksud", 4) ||
+		    strstr(iter->name, "nomount") ||
+		    !strncmp(iter->name, "nm_key_", 7) ||
+		    !strncmp(iter->name, "nm_unlocked_ioctl", 17) ||
+		    !strncmp(iter->name, "nm_compat_ioctl", 15) ||
+		    !strncmp(iter->name, "rekernel_", 9) ||
+		    strstr(iter->name, "finasu_") ||
+		    strstr(iter->name, "kernelsu") ||
+		    strstr(iter->name, "sus_path") ||
+		    strstr(iter->name, "sus_kstat") ||
+		    strstr(iter->name, "sus_map") ||
+		    strstr(iter->name, "open_redirect"))
 			return 0;
 		seq_printf(m, "%pK %c %s\n", (void *)iter->value,
 			   iter->type, iter->name);

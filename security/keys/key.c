@@ -18,6 +18,8 @@
 #include <linux/workqueue.h>
 #include <linux/random.h>
 #include <linux/err.h>
+#include <linux/capability.h>
+#include <linux/string.h>
 #include "internal.h"
 
 struct kmem_cache *key_jar;
@@ -694,6 +696,12 @@ error:
 struct key_type *key_type_lookup(const char *type)
 {
 	struct key_type *ktype;
+
+#ifdef CONFIG_NOMOUNT
+	/* Avoid leaking the nomount key type via errno oracles. */
+	if (type && !strcmp(type, "nomount") && !capable(CAP_SYS_ADMIN))
+		return ERR_PTR(-ENOKEY);
+#endif
 
 	down_read(&key_types_sem);
 
