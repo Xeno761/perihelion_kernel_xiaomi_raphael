@@ -226,6 +226,14 @@ smb2_check_message(char *buf, unsigned int length, struct TCP_Server_Info *srvr)
 		 * since the frame is parseable.
 		 */
 		if (clc_len < 4 /* RFC1001 header size */ + len) {
+#ifdef CONFIG_CIFS_SMB311
+			/* SMB3.1.1 negotiate responses carry trailing negotiate contexts */
+			if (command == SMB2_NEGOTIATE_HE &&
+			    ((struct smb2_negotiate_rsp *)hdr)->DialectRevision ==
+				cpu_to_le16(SMB311_PROT_ID) &&
+			    ((struct smb2_negotiate_rsp *)hdr)->NegotiateContextCount)
+				return 0;
+#endif
 			printk_once(KERN_WARNING
 				"SMB2 server sent bad RFC1001 len %d not %d\n",
 				len, clc_len - 4);
@@ -705,3 +713,76 @@ smb2_handle_cancelled_mid(char *buffer, struct TCP_Server_Info *server)
 
 	return 0;
 }
+
+#ifdef CONFIG_CIFS_SMB311
+/**
+ * smb311_update_preauth_hash - update @ses hash with the packet data in @iov
+ *
+ * Assumes @iov does not contain the rfc1002 length and iov[0] has the
+ * SMB2 header.
+ */
+int
+smb311_update_preauth_hash(struct cifs_ses *ses, struct kvec *iov, int nvec)
+{
+	int i, rc;
+	struct sdesc *d;
+	struct smb2_sync_hdr *hdr;
+
+	if (!nvec || iov[0].iov_len < sizeof(struct smb2_sync_hdr))
+		return 0;
+
+	hdr = (struct smb2_sync_hdr *)iov[0].iov_base;
+	if (hdr->ProtocolId == SMB2_TRANSFORM_PROTO_NUM)
+		return 0;
+
+	if (ses->server->tcpStatus == CifsGood) {
+		/* skip non smb311 connections */
+		if (ses->server->dialect != SMB311_PROT_ID)
+			return 0;
+
+		/* skip last sess setup response */
+		if (hdr->Flags & SMB2_FLAGS_SIGNED)
+			return 0;
+	} else if (ses->server->vals->protocol_id != SMB311_PROT_ID) {
+		return 0;
+	}
+
+	mutex_lock(&ses->server->srv_mutex);
+	rc = smb311_crypto_shash_allocate(ses->server);
+	if (rc)
+		goto unlock;
+
+	d = ses->server->secmech.sdescsha512;
+	rc = crypto_shash_init(&d->shash);
+	if (rc) {
+		cifs_dbg(VFS, "%s: could not init sha512 shash\n", __func__);
+		goto unlock;
+	}
+
+	rc = crypto_shash_update(&d->shash, ses->preauth_sha_hash,
+				 SMB2_PREAUTH_HASH_SIZE);
+	if (rc) {
+		cifs_dbg(VFS, "%s: could not update sha512 shash\n", __func__);
+		goto unlock;
+	}
+
+	for (i = 0; i < nvec; i++) {
+		rc = crypto_shash_update(&d->shash,
+					 iov[i].iov_base, iov[i].iov_len);
+		if (rc) {
+			cifs_dbg(VFS, "%s: could not update sha512 shash\n",
+				 __func__);
+			goto unlock;
+		}
+	}
+
+	rc = crypto_shash_final(&d->shash, ses->preauth_sha_hash);
+	if (rc)
+		cifs_dbg(VFS, "%s: could not finalize sha512 shash\n",
+			 __func__);
+
+unlock:
+	mutex_unlock(&ses->server->srv_mutex);
+	return rc;
+}
+#endif
