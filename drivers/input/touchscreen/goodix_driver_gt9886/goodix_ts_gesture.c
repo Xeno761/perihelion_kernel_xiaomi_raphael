@@ -384,16 +384,16 @@ static int gsx_gesture_ist(struct goodix_ts_core *core_data,
 		goto re_send_ges_cmd;
 	}
 
-	if ((temp_data[0] & 0x08) != 0) {
-		FP_Event_Gesture = 1;
-		/*ts_debug("FP_Event_Gesture = %d", FP_Event_Gesture);*/
-	}
-
 	checksum = checksum_u8(temp_data, sizeof(temp_data));
 	if (checksum != 0) {
 		ts_err("Gesture data checksum error:0x%x", checksum);
 		ts_info("Gesture data %*ph", (int)sizeof(temp_data), temp_data);
 		goto re_send_ges_cmd;
+	}
+
+	if ((temp_data[0] & 0x08) != 0) {
+		FP_Event_Gesture = 1;
+		/*ts_debug("FP_Event_Gesture = %d", FP_Event_Gesture);*/
 	}
 
 	/*ts_debug("temp_data： %*ph", (int)sizeof(temp_data), temp_data);
@@ -450,6 +450,7 @@ static int gsx_gesture_ist(struct goodix_ts_core *core_data,
 		}
 
 		if ((FP_Event_Gesture == 1) && (temp_data[2] == 0xff)) {
+			FP_Event_Gesture = 0;
 			if (core_data->fod_pressed) {
 				ts_debug("Gesture report up");
 				input_mt_slot(core_data->input_dev, 0);
