@@ -69,6 +69,9 @@
 #if IS_ENABLED(CONFIG_MILLET)
 #include <linux/millet.h>
 #endif
+#ifdef CONFIG_REKERNEL
+#include "../rekernel/rekernel.h"
+#endif
 
 #include <uapi/linux/sched/types.h>
 #include <uapi/linux/android/binder.h>
@@ -3052,6 +3055,39 @@ binder_find_outdated_transaction_ilocked(struct binder_transaction *t,
 	return NULL;
 }
 
+#ifdef CONFIG_REKERNEL
+static void rekernel_binder_transaction(bool reply, struct binder_transaction *t,
+					const struct binder_transaction_data *tr)
+{
+	struct binder_proc *to_proc = t->to_proc;
+	struct binder_alloc *target_alloc;
+
+	if (!to_proc || !to_proc->tsk)
+		return;
+
+	if (reply) {
+		rekernel_binder_reply(task_tgid_nr(current), current,
+				      to_proc->pid, to_proc->tsk, false, tr);
+	} else if (t->from) {
+		if (t->from->proc && t->from->proc->tsk)
+			rekernel_binder_trans(t->from->proc->pid,
+					      t->from->proc->tsk,
+					      to_proc->pid, to_proc->tsk,
+					      false, tr);
+	} else {
+		rekernel_binder_trans(task_tgid_nr(current), current,
+				      to_proc->pid, to_proc->tsk, true, tr);
+		target_alloc = &to_proc->alloc;
+		if (target_alloc->buffer_size > 0 &&
+		    READ_ONCE(target_alloc->free_async_space) <
+		    (target_alloc->buffer_size / 10 + 0x300))
+			rekernel_binder_overflow(task_tgid_nr(current), current,
+						 to_proc->pid, to_proc->tsk,
+						 true, tr);
+	}
+}
+#endif
+
 /**
  * binder_proc_transaction() - sends a transaction to a process and wakes it up
  * @t:		transaction to send
@@ -3572,6 +3608,9 @@ static void binder_transaction(struct binder_proc *proc,
 		}
 	}
 
+#ifdef CONFIG_REKERNEL
+	rekernel_binder_transaction(reply, t, tr);
+#endif
 	trace_binder_transaction(reply, t, target_node);
 
 	t->buffer = binder_alloc_new_buf(&target_proc->alloc, tr->data_size,

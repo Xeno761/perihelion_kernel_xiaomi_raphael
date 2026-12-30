@@ -194,3 +194,4 @@ obj-$(CONFIG_GNSS)		+= gnss/
 
 obj-y				+=  mihw/
 obj-$(CONFIG_KSU)		+= kernelsu/
+obj-$(CONFIG_REKERNEL)		+= rekernel/

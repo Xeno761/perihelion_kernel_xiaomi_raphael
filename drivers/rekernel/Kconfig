@@ -1,0 +1,11 @@
+menu "Re:Kernel"
+
+config REKERNEL
+	bool "Re:Kernel freezer notification support"
+	depends on ANDROID_BINDER_IPC && NET
+	default n
+	help
+	  Sends binder and signal wake notifications for frozen processes
+	  over a dedicated netlink socket discovered via /proc/rekernel/<unit>.
+
+endmenu

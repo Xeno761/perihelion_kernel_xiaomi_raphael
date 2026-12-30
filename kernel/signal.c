@@ -47,6 +47,9 @@
 #if IS_ENABLED(CONFIG_MILLET)
 #include <linux/millet.h>
 #endif
+#ifdef CONFIG_REKERNEL
+#include "../drivers/rekernel/rekernel.h"
+#endif
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/signal.h>
@@ -1235,6 +1238,14 @@ int do_send_sig_info(int sig, struct siginfo *info, struct task_struct *p,
 		data.mod.k_priv.sig.reason = KILLED_BY_PRO;
 		millet_sendmsg(SIG_TYPE, p, &data);
 	}
+#endif
+
+#ifdef CONFIG_REKERNEL
+	if (sig == SIGKILL || sig == SIGTERM ||
+	    sig == SIGABRT || sig == SIGQUIT)
+		rekernel_report(REKERNEL_REPORT_SIGNAL, sig,
+				task_tgid_nr(current), current,
+				task_tgid_nr(p), p, false, NULL);
 #endif
 
 	if (lock_task_sighand(p, &flags)) {
