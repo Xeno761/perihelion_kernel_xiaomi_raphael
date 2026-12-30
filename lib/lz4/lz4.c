@@ -3003,8 +3003,15 @@ int LZ4_decompress_safe(const char *source, char *dest, int compressedSize,
 			int maxDecompressedSize)
 {
 #if !defined(STATIC) && defined(__ARCH_HAS_LZ4_ACCELERATOR)
-	if (compressedSize > LZ4_FAST_MARGIN &&
-	    maxDecompressedSize > LZ4_FAST_MARGIN) {
+	uintptr_t s_start = (uintptr_t)source;
+	uintptr_t d_start = (uintptr_t)dest;
+	bool no_overlap = compressedSize > LZ4_FAST_MARGIN &&
+			  maxDecompressedSize > LZ4_FAST_MARGIN &&
+			  (s_start >= d_start ?
+			   (s_start - d_start >= (size_t)maxDecompressedSize) :
+			   (d_start - s_start >= (size_t)compressedSize));
+
+	if (no_overlap) {
 		uint8_t *dst_ptr = (uint8_t *)dest;
 		const uint8_t *src_ptr = (const uint8_t *)source;
 		uint8_t *dst_end = dst_ptr + maxDecompressedSize;
