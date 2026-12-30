@@ -5,21 +5,18 @@ All notable changes for Perihelion Kernel (`raphael` / `raphaelin`).
 ## `v3.4-elts`
 
 ### Added
-- **SMB Server (`ksmbd 3.5.4`):** Backported `cifsd-team/ksmbd` `3.5.4` (SMB2.1/SMB3 only, `CONFIG_SMB_INSECURE_SERVER=n`, `CONFIG_SMB_SERVER_CHECK_CAP_NET_ADMIN=y`) with Linux 4.14 compatibility shims (`compat_414.h` xarray/lockdep/inetdevice helpers, native `-asn1` rules).
-- **Sharing, FS, USB/IP, Gadget & Audio:** Enabled `NFSD` (`V3`, `V4`), `CIFS_XATTR`, `CIFS_ACL`, `CIFS_UPCALL`, `CIFS_DFS_UPCALL`, `ISO9660_FS`, `JOLIET`, `ZISOFS`, `UDF_FS`, `NTFS3_64BIT_CLUSTER`, `NLS_CODEPAGE_850`, `NLS_ASCII`, `NLS_UTF8`, `USB_NET_CDC_EEM`, `USB_NET_RNDIS_HOST`, `USB_ACM`, `USB_SERIAL_FTDI_SIO`, `USB_SERIAL_PL2303`, `USBIP_HOST`, `USBIP_VUDC`, `USB_CONFIGFS_SERIAL`, `USB_CONFIGFS_ACM`, `USB_CONFIGFS_ECM`, `USB_CONFIGFS_EEM`, `USB_CONFIGFS_F_UAC1`, and `SND_ALOOP`.
-- **Daily-Life & Peripheral Configs:** Enabled `CONFIG_FAT_DEFAULT_UTF8=y`, `CONFIG_HID_BATTERY_STRENGTH=y`, `CONFIG_PM_WAKELOCKS_GC=y`, and `CONFIG_HID_LOGITECH{,_DJ,_HIDPP}=y`.
-- **Freezer Notifications (`Re:Kernel`):** Added hardened `Re:Kernel` (`CONFIG_REKERNEL=y`, no TCP netfilter hook) initialized in `late_initcall()` on netlink unit `24` (avoids Goodix FP unit `25` and `MILLET` unit `29`) with `CAP_NET_ADMIN` `#proc_remove`, bounds/RCU checks, and zero C89 warnings.
-- **Release Artwork & Notes:** Added dynamic `Documentation/assets/release-v3.4.svg` and `Documentation/releases/release-v3.4.md`.
+- Built-in SMB and NFS file sharing (including Samsung Storage Share).
+- Support for ISO/UDF disc images, large NTFS drives, and UTF-8 file names on USB/SD storage.
+- Support for Logitech wireless receivers, battery reporting for accessories, USB serial/Ethernet adapters, USB/IP, and virtual USB audio.
+- Background app freezing support (Re:Kernel) that stays out of the way of the fingerprint reader and ROM freezer.
+- Automatic cleanup of stale wakelocks.
 
 ### Fixed
-- **SMB 3.1.1 Client (`cifs`):** Backported `8bd68c6e47ab` (Linux 4.16.4) SHA-512 preauth integrity hashing (serialized under `server->srv_mutex`), advertised `AES-128-CCM` only to match `ccm(aes)` support, skipped `FSCTL_VALIDATE_NEGOTIATE_INFO` on SMB 3.1.1, and silenced spurious `NEGOTIATE` context length warnings (`268` vs `202`).
-- **`ksmbd` Under SELinux Enforcing:** Bound listener sockets directly via `sk->sk_bound_dev_if` on Linux `< 4.15` to avoid `CAP_NET_RAW` denials on `u:r:kernel:s0`.
-- **SMB Suspend Freeze Aborts:** Wrapped `sock_recvmsg()` in `cifs_readv_from_socket()` and `kernel_recvmsg()` in `ksmbd_tcp_readv()` with `freezer_do_not_count()` / `freezer_count()`, and switched `ksmbd_durable_scavenger()` to `wait_event_freezable_timeout()` with signed `long remaining_jiffies`.
-- **EROFS `lz4` In-Place Decompression:** Guarded `lz4_decompress_safe_accel()` against overlapping source/destination buffers in `lib/lz4/lz4.c`, eliminating live `-EIO` decompression errors while preserving NEON acceleration for non-overlapping callers.
-- **Goodix GT9886 Gesture:** Validated `checksum_u8()` before setting `FP_Event_Gesture = 1` and cleared it on `0xff` finger-up events.
-
-### Changed
-- Bumped kernel release tag to `Perihelion-v3.4-elts`.
+- Fixed encrypted SMB connections failing when connecting to another device (such as Storage Share).
+- Fixed network shares preventing the phone from sleeping.
+- Fixed the file-sharing server failing to start under SELinux enforcing.
+- Fixed read errors on compressed system partitions.
+- Fixed false fingerprint gesture triggers on the touchscreen.
 
 ## `v3.3-elts`
 
