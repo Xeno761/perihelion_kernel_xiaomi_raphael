@@ -371,8 +371,10 @@ static int ksmbd_tcp_readv(struct tcp_transport *t, struct kvec *iov_orig,
 		}
 		segs = kvec_array_init(iov, iov_orig, nr_segs, total_read);
 
+		freezer_do_not_count();
 		length = kernel_recvmsg(t->sock, &ksmbd_msg,
 					iov, segs, to_read, 0);
+		freezer_count();
 
 		if (length == -EINTR) {
 			total_read = -ESHUTDOWN;
