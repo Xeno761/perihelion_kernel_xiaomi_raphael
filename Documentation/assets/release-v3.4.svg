@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="Perihelion Kernel v3.4 — Xiaomi Redmi K20 Pro / Mi 9T Pro (raphael)">
+  <defs>
+    <clipPath id="clip">
+      <rect width="1200" height="300" rx="10"/>
+    </clipPath>
+    <radialGradient id="bg" cx="80%" cy="48%" r="82%">
+      <stop offset="0%" stop-color="#1E1813"/>
+      <stop offset="50%" stop-color="#0D1117"/>
+      <stop offset="100%" stop-color="#07090D"/>
+    </radialGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF2C6" stop-opacity="0.96"/>
+      <stop offset="22%" stop-color="#F2BD54" stop-opacity="0.62"/>
+      <stop offset="50%" stop-color="#D47E30" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0D1117" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="orbitA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6B7280" stop-opacity="0.12"/>
+      <stop offset="55%" stop-color="#D9A441" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#FFF2C6" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="orbitB" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6B7280" stop-opacity="0.08"/>
+      <stop offset="60%" stop-color="#9CA3AF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#F2BD54" stop-opacity="0.52"/>
+    </linearGradient>
+    <radialGradient id="planetGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F8E2A6" stop-opacity="0.86"/>
+      <stop offset="48%" stop-color="#D9A441" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#0D1117" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g clip-path="url(#clip)">
+    <rect width="1200" height="300" fill="url(#bg)"/>
+
+    <g fill="#EAECEF">
+      <circle cx="88" cy="52" r="0.8" opacity="0.25"/>
+      <circle cx="218" cy="248" r="0.7" opacity="0.22"/>
+      <circle cx="394" cy="36" r="0.9" opacity="0.26"/>
+      <circle cx="562" cy="254" r="0.8" opacity="0.21"/>
+      <circle cx="712" cy="48" r="0.8" opacity="0.24"/>
+      <circle cx="866" cy="32" r="1.0" opacity="0.30"/>
+      <circle cx="1018" cy="264" r="0.7" opacity="0.22"/>
+      <circle cx="1132" cy="72" r="0.9" opacity="0.28"/>
+    </g>
+
+    <!-- Sun corona with subtle breathing pulse -->
+    <circle cx="964" cy="150" r="162" fill="url(#sun)">
+      <animate attributeName="r" values="156;170;156" dur="8s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- Secondary inclined orbital ring (rotated +14 deg vs v3.3 -10 deg) -->
+    <g transform="rotate(-24 964 150)">
+      <ellipse cx="900" cy="150" rx="224" ry="52"
+               fill="none" stroke="url(#orbitB)" stroke-width="1.1" stroke-dasharray="6 10"/>
+    </g>
+
+    <!-- Primary orbital ring with gently rotating perihelion marker -->
+    <g transform="rotate(14 824 154)">
+      <ellipse cx="824" cy="154" rx="262" ry="66"
+               fill="none" stroke="url(#orbitA)" stroke-width="1.7"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate"
+                          from="0 964 150" to="360 964 150" dur="36s" repeatCount="indefinite"/>
+        <circle cx="1076" cy="166" r="24" fill="url(#planetGlow)"/>
+        <circle cx="1076" cy="166" r="5.5" fill="#FBEAC0"/>
+      </g>
+    </g>
+
+    <!-- Subtle rotating tick ring around star -->
+    <g transform="translate(964 150)">
+      <g opacity="0.32">
+        <animateTransform attributeName="transform" type="rotate"
+                          from="0" to="-360" dur="48s" repeatCount="indefinite"/>
+        <circle r="44" fill="none" stroke="#F2C15A" stroke-width="0.9" stroke-dasharray="2 12"/>
+      </g>
+      <circle r="21" fill="#FFF4D2" opacity="0.96"/>
+    </g>
+
+    <rect x="0.5" y="0.5" width="1199" height="299" rx="10"
+          fill="none" stroke="#FFFFFF" stroke-opacity="0.06"/>
+
+    <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+      <text x="72" y="96" font-size="12" font-weight="600" letter-spacing="4" fill="#D9A441" opacity="0.92">
+        RELEASE NOTES  ·  SM8150  ·  LINUX 4.14.357 ELTS
+      </text>
+      <text x="70" y="160" font-size="52" font-weight="700" letter-spacing="-1" fill="#F3F4F6">
+        Perihelion v3.4
+      </text>
+      <text x="72" y="200" font-size="17" font-weight="400" fill="#9CA3AF">
+        ksmbd 3.5.4, SMB 3.1.1, EROFS LZ4, Re:Kernel &amp; suspend fixes
+      </text>
+      <line x1="72" y1="224" x2="144" y2="224" stroke="#D9A441" stroke-width="2" opacity="0.8"/>
+      <text x="72" y="252" font-size="12.5" font-weight="500" letter-spacing="1.6" fill="#6B7280">
+        RAPHAEL / RAPHAELIN  ·  4-WAY ANYKERNEL3 MATRIX
+      </text>
+    </g>
+  </g>
+</svg>

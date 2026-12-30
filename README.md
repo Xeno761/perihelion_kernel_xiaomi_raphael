@@ -20,9 +20,10 @@
 | Area | Summary |
 | :--- | :--- |
 | **Charging & USB PD** | Fixes Samsung PD+PPS connect/disconnect loop (`-EBUSY` Request TX restores `tx_msgid` and returns to `PE_SNK_READY`), scans all PDO slots, avoids hijacking PPS chargers onto Fixed 9 V / 2 A, clamps fixed 9 V RDO `max_current` to `2000 mA`, fixes mA vs uA comparison in `PE_SNK_TRANSITION_SINK`, wakes/cancels 9 V work on disconnect/hard reset and teardown, checks bypass vote results under `bypass_lock`, and defers bypass eval out of `usb_plugin_irq_handler()`. |
-| **Display & Touch** | Fixes Goodix GT9886 debugfs buffer use-after-free, `goodix_msg_printf()` remaining-size calculation, drops `BUG_ON`, and removes an unused `conn->display` dereference before the NULL check in `sde_connector.c`. Keeps 60/69/75/81/90 Hz, KCAL, DC dimming, and DT2W. |
-| **GPU, CPU & Memory** | Adds `TEO` cpuidle, `Devfreq Boost`, `kshrink_slabd`, ARM64 NEON `lz4armv8.S`, `ZRAM-IR` (`zstd`), `KSM` `smart_scan`, `deadline` default, split `schedutil` rate limits, and optional Adrenoboost (`0..3`). Fixes KGSL IOMMU refcount race, suppressed-pagefault leak, invalid-ctx queue wait, dispatcher fault order, and `memlat` zero `inst_count`. |
+| **Display & Touch** | Fixes Goodix GT9886 debugfs use-after-free, `goodix_msg_printf()` size calc, gesture checksum/lift state, drops `BUG_ON`, and removes an unused `conn->display` dereference in `sde_connector.c`. Keeps 60/69/75/81/90 Hz, KCAL, DC dimming, and DT2W. |
+| **GPU, CPU & Memory** | Adds `TEO` cpuidle, `Devfreq Boost`, `kshrink_slabd`, ARM64 NEON `lz4armv8.S` (with EROFS in-place overlap guard), `ZRAM-IR` (`zstd`), `KSM` `smart_scan`, `deadline` default, split `schedutil` rate limits, and optional Adrenoboost (`0..3`). Fixes KGSL IOMMU refcount race, suppressed-pagefault leak, invalid-ctx queue wait, dispatcher fault order, and `memlat` zero `inst_count`. |
 | **Thermal, Power & Net** | Validates `cpu_limits` CPU index (`< nr_cpu_ids`), fixes `<= max_level` bound in `cpu_cooling.c`, adds Boeffla-style `wakelock_blocker`, enables TCP Fast Open (`TFO=3`), and preserves HyperOS `thermal_message` nodes and s2idle wakeup fixes. |
+| **Network Shares & Freezer** | Ships `ksmbd 3.5.4` (SMB2.1/3, SELinux-safe ifindex bind), SMB 3.1.1 client preauth integrity + `AES-128-CCM`, `cifsd`/`ksmbd` suspend-freeze fixes, `NFSD` v3/v4, USB/IP, gadget/audio extras, UTF-8 FAT, Logitech/HID battery, `wakelock_blocker` + `PM_WAKELOCKS_GC`, and hardened `Re:Kernel` (unit `24`). |
 | **Storage, USB & CI** | Fixes FunctionFS ep0 event read wait deadlock (`f_fs.c`), F2FS `u64` shift promotion and xattr/dnode self-ref checks, and `f2fs_warn()`. Builds all 4 variants in parallel with Clang 21 + `ccache` into AnyKernel3 ZIPs. |
 | **Root & Extras** | Silences per-APK `pr_info` spam in KernelSU `throne_tracker.c` and periodic FG/SMB1390 status logs. Ships paired `root` and completely root-free `noroot` builds. |
 
@@ -68,7 +69,8 @@ To revert, restore your backed-up `boot.img` and `dtbo.img` in recovery or via `
 ### Documentation
 
 - **[Features & Tunables](Documentation/features.md)** — full breakdown of subsystems, defaults, and sysfs paths.
-- **[v3.3 Release Notes](Documentation/releases/release-v3.3.md)** — summary, variant matrix, verification, and rollback notes.
+- **[v3.4 Release Notes](Documentation/releases/release-v3.4.md)** — `ksmbd 3.5.4`, SMB 3.1.1, EROFS LZ4, `Re:Kernel`, and suspend fixes.
+- **[v3.3 Release Notes](Documentation/releases/release-v3.3.md)** — previous release summary, verification, and rollback notes.
 - **[Flashing & Recovery](Documentation/flashing.md)** — AnyKernel3 flashing, dynamic vs legacy guide, and rollback.
 - **[Build Guide](Documentation/build.md)** — branches, defconfigs, Clang 21 build commands, and 4-way CI workflow.
 - **[Changelog](CHANGELOG.md)** — changes since `v3.2-elts`.
