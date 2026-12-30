@@ -161,14 +161,14 @@ static int __init rekernel_init(void)
 
 #ifdef CONFIG_PROC_FS
 	mutex_lock(&rekernel_proc_lock);
-	rekernel_dir = proc_mkdir("rekernel", NULL);
+	rekernel_dir = proc_mkdir_mode("rekernel", 0500, NULL);
 	if (!rekernel_dir) {
 		pr_err("rekernel: failed to create /proc/rekernel\n");
 	} else {
 		char buff[16];
 
 		snprintf(buff, sizeof(buff), "%d", rekernel_nl_unit);
-		rekernel_unit_entry = proc_create(buff, 0444, rekernel_dir,
+		rekernel_unit_entry = proc_create(buff, 0400, rekernel_dir,
 						  &rekernel_unit_fops);
 		if (!rekernel_unit_entry)
 			pr_err("rekernel: failed to create /proc/rekernel/%s\n",
