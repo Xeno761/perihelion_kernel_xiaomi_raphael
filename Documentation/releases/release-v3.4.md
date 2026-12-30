@@ -20,3 +20,7 @@
 
 ### Rollback
 Restore your backed-up `boot.img` and `dtbo.img`, or flash `v3.3-elts`.
+
+---
+
+☕ If Perihelion helped you out, you can [buy me a coffee](https://buymeacoffee.com/Xeno2OP).
